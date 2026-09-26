@@ -192,7 +192,7 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
                 </div>
                 <div>
                   <h3 className="font-display font-medium text-lg tracking-tight text-white flex items-center gap-2">
-                    Debabrata Configuration
+                    PUCHU Configuration
                     <Sparkles size={14} className="text-cyan-400" />
                   </h3>
                   <p className="text-[10px] font-mono uppercase tracking-widest text-slate-400 mt-0.5">
@@ -241,7 +241,7 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
 
                   <ToggleRow
                     label="LAUNCH AT STARTUP"
-                    description="Start Debabrata silently when Windows logs in"
+                    description="Start PUCHU silently when Windows logs in"
                     checked={settings.autoStart}
                     // onChange persists locally and syncs to the backend, which
                     // relays the change to the desktop agent (HKCU Run key).
@@ -259,7 +259,7 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
                     <div className="mt-2 p-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex items-center gap-2">
                       <Check size={14} className="text-emerald-400 shrink-0" />
                       <span className="text-[10px] font-mono text-emerald-300/80">
-                        Debabrata will auto-launch on next Windows login.
+                        PUCHU will auto-launch on next Windows login.
                       </span>
                     </div>
                   )}
@@ -288,11 +288,11 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
                       type="text"
                       value={settings.wakePhrase}
                       onChange={(e) => onChange({ wakePhrase: e.target.value })}
-                      placeholder="hey debabrata"
+                      placeholder="hey puchu"
                       className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-sm text-white font-mono focus:outline-none focus:border-cyan-400/50 transition"
                     />
                     <span className="text-[8px] text-slate-500 uppercase font-mono">
-                      Say this phrase to activate Debabrata
+                      Say this phrase to activate PUCHU
                     </span>
                   </div>
 
@@ -436,13 +436,13 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
               {activeTab === "about" && (
                 <div className="space-y-4">
                   <div className="text-[10px] font-mono uppercase tracking-widest text-slate-500">
-                    About Debabrata
+                    About PUCHU
                   </div>
 
                   <div className="p-4 rounded-xl border border-white/5 bg-white/5 space-y-3">
                     <div className="flex items-center gap-2">
                       <Info size={14} className="text-cyan-400" />
-                      <span className="text-sm font-display text-white">DEBABRATA AI Assistant</span>
+                      <span className="text-sm font-display text-white">PUCHU AI Assistant</span>
                     </div>
                     <div className="space-y-1.5 text-[10px] font-mono text-slate-400">
                       <div className="flex justify-between">
@@ -481,7 +481,7 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
                 Preferences auto-save
               </span>
               <span className="text-[9px] font-mono uppercase tracking-widest text-slate-500">
-                Debabrata V2
+                PUCHU V2
               </span>
             </div>
           </motion.div>

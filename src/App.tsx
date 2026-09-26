@@ -544,7 +544,7 @@ export default function App() {
       <header className="relative z-30 flex items-center justify-between w-full max-w-5xl mx-auto select-none">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold tracking-[0.4em] text-white/50 uppercase font-sans">
-            Debabrata
+            PUCHU
           </span>
           <div className={`w-1.5 h-1.5 rounded-full ${
             state === "listening" || state === "speaking" 
@@ -581,7 +581,7 @@ export default function App() {
                 ? "text-cyan-400 opacity-100 font-semibold" 
                 : "opacity-25 hover:opacity-100 text-white"
             }`}
-            title="Share Screen with Debabrata"
+            title="Share Screen with PUCHU"
           >
             <Monitor size={14} className={isScreenSharing && !isScreenSharingPaused ? "animate-pulse text-cyan-400" : ""} />
             <span>{isScreenSharing ? "SHARING" : "SHARE SCREEN"}</span>
@@ -595,7 +595,7 @@ export default function App() {
                 ? "text-cyan-400 opacity-100 font-semibold"
                 : "opacity-25 hover:opacity-100 text-white"
             }`}
-            title="Debabrata Configuration"
+            title="PUCHU Configuration"
           >
             <SettingsIcon size={14} className={showSettings ? "animate-spin [animation-duration:6s]" : ""} />
             <span>SETTINGS</span>
@@ -723,11 +723,11 @@ export default function App() {
                 </button>
               </div>
               <p className="text-xs text-slate-400 mb-4 font-mono leading-relaxed">
-                Debabrata is equipped with dynamic visual modules and standard text browser projectors. Here are clever triggers to try speaking aloud:
+                PUCHU is equipped with dynamic visual modules and standard text browser projectors. Here are clever triggers to try speaking aloud:
               </p>
               <div className="space-y-2 text-xs font-serif italic text-indigo-300">
                 <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition cursor-pointer font-sans normal-case text-slate-200">
-                  ⚡ &quot;Debabrata, change atmosphere of your core to crimson&quot; <span className="text-[10px] font-mono text-indigo-400 block mt-0.5 font-medium">Shifts theme color background</span>
+                  ⚡ &quot;PUCHU, change atmosphere of your core to crimson&quot; <span className="text-[10px] font-mono text-indigo-400 block mt-0.5 font-medium">Shifts theme color background</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition cursor-pointer font-sans normal-case text-slate-200">
                   ⚡ &quot;Open youtube.com on my screen please&quot; <span className="text-[10px] font-mono text-indigo-400 block mt-0.5 font-medium">Invokes browser projector panel</span>
@@ -807,7 +807,7 @@ export default function App() {
                 ? "bg-purple-500/90 hover:bg-purple-600 border border-purple-400/95 text-white shadow-[0_0_35px_rgba(168,85,247,0.4)] scale-105"
                 : "bg-amber-600 border border-amber-300 text-white animate-spin"
             }`}
-            title={state === "disconnected" ? "Awake Debabrata" : "Sleep core"}
+            title={state === "disconnected" ? "Awake PUCHU" : "Sleep core"}
           >
             {state === "disconnected" ? (
               <Power className="opacity-80" size={24} />

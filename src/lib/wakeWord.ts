@@ -15,7 +15,7 @@
  * Public API:
  *   const det = new DebabrataWakeWordDetector();
  *   det.start({ phrase, sensitivity, onTriggered, onState });
- *   det.setPhrase("hey debabrata");
+ *   det.setPhrase("hey puchu");
  *   det.setSensitivity(60);
  *   det.stop();
  */
@@ -62,7 +62,7 @@ export interface WakeWordOptions {
 export class DebabrataWakeWordDetector {
   private recognition: SpeechRecognitionLike | null = null;
   private ctor: SpeechRecognitionCtor | null;
-  private phrase = "hey debabrata";
+  private phrase = "hey puchu";
   private sensitivity = 60;
   private onTriggered: (() => void) | null = null;
   private onState: ((s: WakeWordState) => void) | null = null;
@@ -94,7 +94,7 @@ export class DebabrataWakeWordDetector {
       this.setState("error");
       return false;
     }
-    this.phrase = (opts.phrase || "hey debabrata").toLowerCase().trim();
+    this.phrase = (opts.phrase || "hey puchu").toLowerCase().trim();
     this.sensitivity = opts.sensitivity ?? this.sensitivity;
     this.onTriggered = opts.onTriggered ?? null;
     this.onState = opts.onState ?? null;
@@ -125,7 +125,7 @@ export class DebabrataWakeWordDetector {
 
   /** Change the wake phrase live without a full restart. */
   setPhrase(phrase: string): void {
-    this.phrase = (phrase || "hey debabrata").toLowerCase().trim();
+    this.phrase = (phrase || "hey puchu").toLowerCase().trim();
   }
 
   /** Change sensitivity live. */

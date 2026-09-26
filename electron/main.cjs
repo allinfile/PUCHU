@@ -113,8 +113,8 @@ function startBackend() {
   serverProcess.on('exit', (code, signal) => {
     if (!isQuitting) {
       dialog.showErrorBox(
-        'DEBABRATA backend stopped',
-        `The DEBABRATA backend process exited unexpectedly (code ${code}, signal ${signal}).`,
+        'PUCHU backend stopped',
+        `The PUCHU backend process exited unexpectedly (code ${code}, signal ${signal}).`,
       );
       app.quit();
     }
@@ -214,7 +214,7 @@ function createMainWindow() {
     show: false, // revealed on ready-to-show to avoid a white flash
     backgroundColor: '#0a0a0f',
     autoHideMenuBar: true,
-    title: 'DEBABRATA',
+    title: 'PUCHU',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -264,7 +264,7 @@ async function bootstrap() {
   } catch (err) {
     if (splashWindow) splashWindow.close();
     dialog.showErrorBox(
-      'DEBABRATA failed to start',
+      'PUCHU failed to start',
       `${err instanceof Error ? err.message : String(err)}`,
     );
     app.quit();

@@ -28,7 +28,7 @@ export interface DebabrataSettings {
 export const DEFAULT_SETTINGS: DebabrataSettings = {
   autoStart: false,
   wakeWordEnabled: false,
-  wakePhrase: "hey debabrata",
+  wakePhrase: "hey puchu",
   micDeviceId: "",
   sensitivity: 60,
   animations: true,
@@ -49,6 +49,12 @@ export function loadSettings(): DebabrataSettings {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<DebabrataSettings>;
+    // The assistant was renamed to PUCHU: move saved wake phrases that were
+    // still the old assistant name over to the new default.
+    const oldPhrase = (parsed.wakePhrase || "").trim().toLowerCase();
+    if (oldPhrase === "debabrata" || oldPhrase === "hey debabrata") {
+      parsed.wakePhrase = DEFAULT_SETTINGS.wakePhrase;
+    }
     return { ...DEFAULT_SETTINGS, ...parsed };
   } catch {
     return { ...DEFAULT_SETTINGS };

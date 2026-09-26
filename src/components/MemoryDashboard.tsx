@@ -157,7 +157,7 @@ export function MemoryDashboard({
                 </div>
                 <div>
                   <h3 className="font-display font-medium text-lg tracking-tight text-white flex items-center gap-2">
-                    Debabrata Memory Core
+                    PUCHU Memory Core
                     <Sparkles size={14} className="text-cyan-400" />
                   </h3>
                   <p className="text-[10px] font-mono uppercase tracking-widest text-slate-400 mt-0.5">
@@ -176,7 +176,7 @@ export function MemoryDashboard({
             {/* Quick stats & action row */}
             <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex items-center justify-between gap-2.5">
               <span className="text-[10px] text-slate-400 font-mono">
-                💡 Debabrata remembers these details naturally as you chat.
+                💡 PUCHU remembers these details naturally as you chat.
               </span>
               {!isAdding && (
                 <button
@@ -306,8 +306,8 @@ export function MemoryDashboard({
                     <h4 className="text-sm font-semibold tracking-wide text-slate-300">No memories recorded yet</h4>
                     <p className="text-xs max-w-xs mt-1.5 leading-relaxed font-mono">
                       {activeTab === "all" 
-                        ? "Start talking aloud with Debabrata! Her background consolidator analyzes transcript slices and builds a life context naturally."
-                        : `No persistent recollections saved in Category "${categoryConfig[activeTab as MemoryCategory]?.label}". Add one or speak with Debabrata.`}
+                        ? "Start talking aloud with PUCHU! Her background consolidator analyzes transcript slices and builds a life context naturally."
+                        : `No persistent recollections saved in Category "${categoryConfig[activeTab as MemoryCategory]?.label}". Add one or speak with PUCHU.`}
                     </p>
                   </motion.div>
                 ) : (

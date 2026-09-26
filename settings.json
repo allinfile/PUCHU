@@ -1,7 +1,7 @@
 {
   "autoStart": true,
   "wakeWordEnabled": true,
-  "wakePhrase": "Debabrata",
+  "wakePhrase": "PUCHU",
   "micDeviceId": "",
   "sensitivity": 60,
   "animations": true

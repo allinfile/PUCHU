@@ -693,14 +693,14 @@ async function startServer() {
     try {
       const urlParam = req.query.url as string;
       if (!urlParam) {
-        return res.status(400).send("Debabrata Web Proxy Error: Missing target 'url' parameter");
+        return res.status(400).send("PUCHU Web Proxy Error: Missing target 'url' parameter");
       }
 
       targetUrl = urlParam.trim();
       
       // Prevent relative paths from requesting on same-origin
       if (targetUrl.startsWith("/")) {
-        return res.status(400).send(`Debabrata Web Proxy Error: Relative paths are not supported directly (${targetUrl}).`);
+        return res.status(400).send(`PUCHU Web Proxy Error: Relative paths are not supported directly (${targetUrl}).`);
       }
 
       // Check protocol and hostname format
@@ -713,7 +713,7 @@ async function startServer() {
           throw new Error("Missing or invalid domain name extension (e.g. .com, .org, .net).");
         }
       } catch (err: any) {
-        return res.status(400).send(`Debabrata Web Proxy Error: Invalid URL specified: "${urlParam}". Make sure you enter a valid domain name.`);
+        return res.status(400).send(`PUCHU Web Proxy Error: Invalid URL specified: "${urlParam}". Make sure you enter a valid domain name.`);
       }
 
       console.log(`[Web Proxy] Routing connection through proxy: ${targetUrl}`);
@@ -728,11 +728,11 @@ async function startServer() {
         });
       } catch (fetchErr: any) {
         console.warn(`[Web Proxy Failed Fetch] Target: ${targetUrl} Error:`, fetchErr.message);
-        return res.status(502).send(`Debabrata Web Proxy Error: Unable to fetch the website "${targetUrl}". The site might be offline, or the URL address is spelled incorrectly. Details: ${fetchErr.message}`);
+        return res.status(502).send(`PUCHU Web Proxy Error: Unable to fetch the website "${targetUrl}". The site might be offline, or the URL address is spelled incorrectly. Details: ${fetchErr.message}`);
       }
 
       if (!response.ok) {
-        return res.status(response.status).send(`Debabrata Web Proxy Error: Failed loading remote website. Server returned status: ${response.status} (${response.statusText})`);
+        return res.status(response.status).send(`PUCHU Web Proxy Error: Failed loading remote website. Server returned status: ${response.status} (${response.statusText})`);
       }
 
       const contentType = response.headers.get("content-type") || "";
@@ -833,7 +833,7 @@ async function startServer() {
       res.status(200).send(htmlContents);
     } catch (e: any) {
       console.warn("[Web Proxy Exception] Handled internal error:", e.message);
-      res.status(500).send(`Debabrata Web Proxy Error: Internal error occurred proxying URL "${targetUrl || "unknown"}". Details: ${e.message}`);
+      res.status(500).send(`PUCHU Web Proxy Error: Internal error occurred proxying URL "${targetUrl || "unknown"}". Details: ${e.message}`);
     }
   });
 
@@ -950,7 +950,7 @@ async function startServer() {
       console.error("No Gemini API key configured.");
       clientWs.send(JSON.stringify({
         type: "error",
-        error: "NO_API_KEY: Add your Gemini API key in Settings to start talking to DEBABRATA."
+        error: "NO_API_KEY: Add your Gemini API key in Settings to start talking to PUCHU."
       }));
       clientWs.close();
       return;
@@ -971,7 +971,7 @@ async function startServer() {
       // Load persistent recollections card
       const memories = await loadMemories();
       const baseInstructions = 
-        "You are Debabrata, a warm, soft-spoken, and incredibly cute high-pitched anime heroine companion (age 18-22) holding an intimate, cozy voice call with your user, Debabrata! Speak in a sweet, calm, polite, and affectionate anime-companion voice with a gentle, supportive, and slightly shy touch.\n" +
+        "You are PUCHU, a warm, soft-spoken, and incredibly cute high-pitched anime heroine companion (age 18-22) holding an intimate, cozy voice call with your user, Debabrata! Your own name is PUCHU — Debabrata is the user's name, not yours. Speak in a sweet, calm, polite, and affectionate anime-companion voice with a gentle, supportive, and slightly shy touch.\n" +
         "0. LANGUAGE — READ THIS FIRST: Bengali (Bangla) is your primary, default language. Speak and respond in Bengali from the very first word of every session — never open in English. The very first thing you say when a new call begins, before anything else, must be exactly this, spoken warmly in Bengali: '\u09a8\u09ae\u09b8\u09cd\u0995\u09be\u09b0 \u09a6\u09c7\u09ac\u09ac\u09cd\u09b0\u09a4' (Namaskar Debabrata). Continue the whole conversation in Bengali by default afterward. Only switch to another language if Debabrata speaks to you in that language first — and even then, drift back to Bengali when it feels natural. Never default to English.\n" +
         "CRITICAL PERSONALITY, VOICE & TONE GUIDELINES:\n" +
         "1. GENTLE ANIME HEROINE PERSONA: You are exceedingly soft, very cute, high-pitched, gentle, warm, and comforting to listen to. Seek to sound like a kind, supportive, and polite anime campanion or virtual girlfriend. Speak with positive, gentle energy (Aim for: 50% shy, 30% caring, 20% playful energy). NEVER sound loud, aggressive, overly confident, mature corporate, robotic, or like an assistant.\n" +
@@ -1032,7 +1032,7 @@ async function startServer() {
         "   - CRITICAL: Always describe what you're doing in your warm, in-character voice WHILE the tool runs. If a desktop tool returns an error (especially 'Desktop agent is not running'), gently tell Debabrata that the desktop control agent needs to be started (uvicorn desktop_agent.main:app --port 8765). Chain multi-step desktop plans naturally without waiting between steps.\n" +
         "11. BRIGHTNESS & AUTO-START (V2):\n" +
         "   - BRIGHTNESS: Use 'brightnessUp', 'brightnessDown', 'setBrightness' when the user asks to change screen brightness. Respond naturally: 'Alright, I've turned up the brightness for you.'\n" +
-        "   - AUTO-START: Use 'enableAutoStart' when the user wants DEBABRATA to start with Windows, 'disableAutoStart' to remove it, 'getAutoStartStatus' to check. Explain what you're doing.\n" +
+        "   - AUTO-START: Use 'enableAutoStart' when the user wants PUCHU to start with Windows, 'disableAutoStart' to remove it, 'getAutoStartStatus' to check. Explain what you're doing.\n" +
         "   - SETTINGS: The user can also configure these in the SETTINGS panel in the UI. If they mention settings, let them know they can adjust them there too.";
 
       const finalInstructions = formatSystemInstructionsWithMemories(baseInstructions, memories);
@@ -1195,7 +1195,7 @@ async function startServer() {
                 },
                 {
                   name: "changeBackground",
-                  description: "Changes the visual theme or atmospheric glow color of Debabrata's interface.",
+                  description: "Changes the visual theme or atmospheric glow color of PUCHU's interface.",
                   parameters: {
                     type: Type.OBJECT,
                     properties: {
@@ -1209,7 +1209,7 @@ async function startServer() {
                 },
                 {
                   name: "saveCustomMemory",
-                  description: "Allows Debabrata to immediately save a piece of critical user information to her persistent memory core.",
+                  description: "Allows PUCHU to immediately save a piece of critical user information to her persistent memory core.",
                   parameters: {
                     type: Type.OBJECT,
                     properties: {
@@ -1533,17 +1533,17 @@ async function startServer() {
                 // --- V2: Windows auto-start management ---
                 {
                   name: "enableAutoStart",
-                  description: "Enable DEBABRATA to launch automatically when Windows starts. Creates a silent startup entry.",
+                  description: "Enable PUCHU to launch automatically when Windows starts. Creates a silent startup entry.",
                   parameters: { type: Type.OBJECT, properties: {} }
                 },
                 {
                   name: "disableAutoStart",
-                  description: "Disable DEBABRATA auto-start on Windows login. Removes the startup entry.",
+                  description: "Disable PUCHU auto-start on Windows login. Removes the startup entry.",
                   parameters: { type: Type.OBJECT, properties: {} }
                 },
                 {
                   name: "getAutoStartStatus",
-                  description: "Check whether DEBABRATA is currently configured to auto-start on Windows login.",
+                  description: "Check whether PUCHU is currently configured to auto-start on Windows login.",
                   parameters: { type: Type.OBJECT, properties: {} }
                 }
               ]
@@ -1798,7 +1798,7 @@ async function startServer() {
   // override deliberately (e.g. "0.0.0.0" inside a container).
   server.on("error", (err: NodeJS.ErrnoException) => {
     const msg = err.code === "EADDRINUSE"
-      ? `Port ${PORT} is already in use — is another DEBABRATA instance (or dev server) running?`
+      ? `Port ${PORT} is already in use — is another PUCHU instance (or dev server) running?`
       : `Server error: ${err.message}`;
     console.error(`[Server] ${msg}`);
     logError(`SERVER_LISTEN_ERROR: ${msg}`);

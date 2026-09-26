@@ -5,11 +5,17 @@ import { WebSocketServer } from "ws";
 import { GoogleGenAI, Modality, Type, LiveServerMessage } from "@google/genai";
 import dotenv from "dotenv";
 import * as fs from "fs";
-import { 
-  loadMemories, 
-  saveMemories, 
-  formatSystemInstructionsWithMemories, 
-  processConversationSlice 
+import { spawn, execSync } from "child_process";
+import { randomBytes } from "crypto";
+import dns from "dns/promises";
+import net from "net";
+import {
+  loadMemories,
+  updateMemories,
+  isMemoryCategory,
+  newMemoryId,
+  formatSystemInstructionsWithMemories,
+  processConversationSlice
 } from "./server_memory";
 import { Memory } from "./src/lib/memoryTypes";
 import {
@@ -48,6 +54,9 @@ const logError = (m: string) => appendLog("errors.log", m);
 // ---------------------------------------------------------------------------
 const DESKTOP_AGENT_URL = process.env.DESKTOP_AGENT_URL || "http://127.0.0.1:8765";
 const DESKTOP_AGENT_TIMEOUT = 25_000; // ms
+// Playwright tools may launch Chromium and wait on page loads; the agent
+// allows them up to 60 s, so the bridge must wait at least that long.
+const DESKTOP_BROWSER_TIMEOUT = 65_000; // ms
 
 /**
  * The complete set of tool names routed to the Python desktop agent.
@@ -102,7 +111,6 @@ let desktopAgentVerified = false;
  * even if DEBABRATA's node process is killed.
  */
 function spawnDesktopAgent(): void {
-  const { spawn, execSync } = require("child_process");
   const agentEnv = {
     ...process.env,
     DEBABRATA_AGENT_HOST: "127.0.0.1",
@@ -207,11 +215,25 @@ async function isDesktopAgentAlive(): Promise<boolean> {
  * Ensure the desktop agent is running. If not verified yet, probe health; if
  * down, auto-spawn and poll until it is ready (or timeout).
  */
-async function ensureDesktopAgent(): Promise<void> {
+// Concurrent callers (several tool calls at once, plus the boot probe) share a
+// single in-flight check so the agent is never spawned more than once.
+let ensureAgentInFlight: Promise<void> | null = null;
+
+function ensureDesktopAgent(): Promise<void> {
+  if (desktopAgentVerified) return Promise.resolve();
+  if (!ensureAgentInFlight) {
+    ensureAgentInFlight = ensureDesktopAgentOnce().finally(() => {
+      ensureAgentInFlight = null;
+    });
+  }
+  return ensureAgentInFlight;
+}
+
+async function ensureDesktopAgentOnce(): Promise<void> {
   if (desktopAgentVerified) return;
   if (await isDesktopAgentAlive()) {
     desktopAgentVerified = true;
-    console.log("[Desktop Agent] Already running — 52 tools available.");
+    console.log("[Desktop Agent] Already running.");
     return;
   }
   console.log("[Desktop Agent] Not detected. Auto-starting...");
@@ -220,7 +242,7 @@ async function ensureDesktopAgent(): Promise<void> {
     await new Promise((r) => setTimeout(r, 1000));
     if (await isDesktopAgentAlive()) {
       desktopAgentVerified = true;
-      console.log(`[Desktop Agent] Online after ${i}s — 52 tools available.`);
+      console.log(`[Desktop Agent] Online after ${i}s.`);
       return;
     }
   }
@@ -238,7 +260,8 @@ async function callDesktopAgent(
   try {
     logCommand(`EXECUTE ${tool} ${JSON.stringify(args)}`);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), DESKTOP_AGENT_TIMEOUT);
+    const timeoutMs = tool.startsWith("desktopBrowser") ? DESKTOP_BROWSER_TIMEOUT : DESKTOP_AGENT_TIMEOUT;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     const res = await fetch(`${DESKTOP_AGENT_URL}/execute`, {
       method: "POST",
@@ -264,11 +287,125 @@ async function callDesktopAgent(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Outbound fetch guard for the scraper / web proxy endpoints.
+// Those endpoints fetch arbitrary user/model-supplied URLs; without a guard they
+// could be pointed at the local machine or LAN (e.g. the desktop agent on
+// 127.0.0.1:8765, a router admin page, cloud metadata endpoints). Only public
+// http(s) destinations are allowed, and every redirect hop is re-checked.
+// ---------------------------------------------------------------------------
+function isPrivateAddress(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map(Number);
+    return (
+      a === 0 || a === 10 || a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224
+    );
+  }
+  const v6 = ip.toLowerCase();
+  if (v6.startsWith("::ffff:")) {
+    const mapped = v6.slice(7);
+    return net.isIPv4(mapped) ? isPrivateAddress(mapped) : true;
+  }
+  return (
+    v6 === "::" || v6 === "::1" ||
+    v6.startsWith("fc") || v6.startsWith("fd") ||
+    /^fe[89ab]/.test(v6) ||
+    v6.startsWith("ff")
+  );
+}
+
+async function assertPublicUrl(rawUrl: string): Promise<URL> {
+  const u = new URL(rawUrl);
+  if (u.protocol !== "http:" && u.protocol !== "https:") {
+    throw new Error(`Unsupported protocol "${u.protocol}".`);
+  }
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".localhost")) {
+    throw new Error("Local addresses are not allowed.");
+  }
+  const addresses = net.isIP(host)
+    ? [host]
+    : (await dns.lookup(host, { all: true })).map((a) => a.address);
+  if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
+    throw new Error("Local or private network addresses are not allowed.");
+  }
+  return u;
+}
+
+async function safeFetch(rawUrl: string, init: RequestInit = {}, maxRedirects = 5): Promise<Response> {
+  let current = rawUrl;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    await assertPublicUrl(current);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20_000);
+    try {
+      const res = await fetch(current, { ...init, redirect: "manual", signal: controller.signal });
+      const location = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && location) {
+        current = new URL(location, current).href;
+        continue;
+      }
+      // Buffer the body while the timeout is still armed so a stalled
+      // download can't hang the request forever.
+      const body = await res.arrayBuffer();
+      const out = new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+      Object.defineProperty(out, "url", { value: current });
+      return out;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error("Too many redirects.");
+}
+
+/** Escape a string for safe use inside a double-quoted HTML attribute. */
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
-  
-  app.use(express.json());
+  const HOST = process.env.DEBABRATA_HOST || "127.0.0.1";
+  const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+  // Protect the unauthenticated local API from other websites open in the
+  // user's browser: reject DNS-rebinding requests (foreign Host header) and
+  // cross-site WebSocket connections (foreign Origin header).
+  const isAllowedHostHeader = (hostHeader: string | undefined): boolean => {
+    if (HOST !== "127.0.0.1" && HOST !== "localhost") return true; // user opted into remote access
+    if (!hostHeader) return false;
+    const hostname = hostHeader.replace(/:\d+$/, "").toLowerCase();
+    return LOOPBACK_HOSTS.has(hostname);
+  };
+  const isAllowedOrigin = (origin: string | undefined): boolean => {
+    if (!origin) return true; // non-browser clients
+    try {
+      const u = new URL(origin);
+      return isAllowedHostHeader(u.host) && (u.port || "80") === String(PORT);
+    } catch {
+      return false;
+    }
+  };
+
+  app.use((req, res, next) => {
+    if (!isAllowedHostHeader(req.headers.host)) {
+      return res.status(403).send("Forbidden host.");
+    }
+    next();
+  });
+
+  app.use(express.json({ limit: "1mb" }));
 
   // Memory REST API Endpoints
   app.get("/api/memories", async (req, res) => {
@@ -282,21 +419,22 @@ async function startServer() {
 
   app.post("/api/memories", async (req, res) => {
     try {
-      const { category, text } = req.body;
-      if (!category || !text) {
+      const { category, text } = req.body ?? {};
+      if (!category || typeof text !== "string" || !text.trim()) {
         return res.status(400).json({ error: "Category and text parameters are required." });
       }
-      const memories = await loadMemories();
+      if (!isMemoryCategory(category)) {
+        return res.status(400).json({ error: `Unknown memory category "${category}".` });
+      }
       const timestamp = new Date().toISOString();
       const newMemory: Memory = {
-        id: Math.random().toString(36).substring(2, 11),
+        id: newMemoryId(),
         category,
-        text,
+        text: text.trim(),
         createdAt: timestamp,
         updatedAt: timestamp
       };
-      memories.push(newMemory);
-      await saveMemories(memories);
+      await updateMemories((memories) => ({ memories: [...memories, newMemory], result: undefined }));
       res.status(201).json(newMemory);
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -306,9 +444,10 @@ async function startServer() {
   app.delete("/api/memories/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      let memories = await loadMemories();
-      memories = memories.filter(m => m.id !== id);
-      await saveMemories(memories);
+      await updateMemories((memories) => {
+        const next = memories.filter(m => m.id !== id);
+        return { memories: next.length === memories.length ? memories : next, result: undefined };
+      });
       res.json({ success: true });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -331,7 +470,9 @@ async function startServer() {
   }
 
   function saveSettingsFile(data: Record<string, unknown>): void {
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(data, null, 2), "utf-8");
+    const tmp = `${SETTINGS_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf-8");
+    fs.renameSync(tmp, SETTINGS_FILE);
   }
 
   app.get("/api/settings", async (_req, res) => {
@@ -345,7 +486,7 @@ async function startServer() {
   app.post("/api/settings", async (req, res) => {
     try {
       const patch = req.body;
-      if (!patch || typeof patch !== "object") {
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
         return res.status(400).json({ error: "Request body must be a JSON object." });
       }
       const current = loadSettingsFile();
@@ -353,8 +494,9 @@ async function startServer() {
       saveSettingsFile(next);
 
       // If auto-start toggled, relay to the desktop agent so the registry key
-      // is flipped immediately (don't wait for a voice command).
-      if ("autoStart" in patch) {
+      // is flipped immediately (don't wait for a voice command). The UI posts
+      // the full settings object on every change, so only relay real changes.
+      if ("autoStart" in patch && Boolean(patch.autoStart) !== Boolean(current.autoStart)) {
         callDesktopAgent(patch.autoStart ? "enableAutoStart" : "disableAutoStart", {})
           .catch(() => {});
       }
@@ -460,7 +602,7 @@ async function startServer() {
       }
 
       console.log(`[Proxy Scraper] Fetching external content for: ${url}`);
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36"
         }
@@ -544,6 +686,10 @@ async function startServer() {
   // High-fidelity fully functional HTML Proxy which circumvents CSP and X-Frame-Options
   app.get("/api/web-proxy", async (req, res) => {
     let targetUrl = "";
+    // Error messages echo the requested URL; serve them as plain text so they
+    // can never be interpreted as HTML/script on DEBABRATA's origin. The
+    // success paths below overwrite this header explicitly.
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
     try {
       const urlParam = req.query.url as string;
       if (!urlParam) {
@@ -574,7 +720,7 @@ async function startServer() {
       
       let response;
       try {
-        response = await fetch(targetUrl, {
+        response = await safeFetch(targetUrl, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8"
@@ -594,16 +740,26 @@ async function startServer() {
       // If it is not HTML (e.g. stylesheet, script, or image loaded directly), proxy it as binary
       if (!contentType.includes("text/html")) {
         const arrayBuffer = await response.arrayBuffer();
-        res.setHeader("Content-Type", contentType);
+        res.setHeader("Content-Type", contentType || "application/octet-stream");
+        // Never let proxied non-HTML content (SVG, XML, ...) run script on our origin.
+        res.setHeader("Content-Security-Policy", "sandbox; script-src 'none'; object-src 'none'");
+        res.setHeader("X-Content-Type-Options", "nosniff");
         return res.send(Buffer.from(arrayBuffer));
       }
 
       let htmlContents = await response.text();
 
       // Inject base tag to resolve relative paths and direct parent communication scripts
-      const baseUrlTag = `<base href="${targetUrl}" />`;
+      // Scripts from the proxied site would run on DEBABRATA's own origin and
+      // could call the local /api endpoints (memories, settings, API key) or
+      // reach into the parent window. A CSP with a per-response nonce lets
+      // only our interceptor script run; the page's markup, styles and images
+      // still render, and the parent UI keeps its DOM access for
+      // browserClick / browserType / browserScroll.
+      const nonce = randomBytes(16).toString("base64");
+      const baseUrlTag = `<base href="${escapeHtmlAttr(response.url || targetUrl)}" />`;
       const interceptorScript = `
-        <script>
+        <script nonce="${nonce}">
           (function() {
             // Hijack link interactions safely
             document.addEventListener('click', function(e) {
@@ -665,11 +821,13 @@ async function startServer() {
       }
 
       // Neutralize security headers to allow displaying in an iframe on same-origin
-      res.setHeader("Content-Type", "text/html");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("X-Debabrata-Proxied", "true");
+      res.setHeader(
+        "Content-Security-Policy",
+        `script-src 'nonce-${nonce}'; object-src 'none'; frame-ancestors 'self'`
+      );
       res.removeHeader("X-Frame-Options");
-      res.removeHeader("Content-Security-Policy");
-      res.removeHeader("content-security-policy");
       res.removeHeader("x-frame-options");
       
       res.status(200).send(htmlContents);
@@ -766,8 +924,15 @@ async function startServer() {
   const wss = new WebSocketServer({ noServer: true });
   
   server.on("upgrade", (request, socket, head) => {
-    const pathname = new URL(request.url || '', `http://${request.headers.host}`).pathname;
-    if (pathname === "/live") {
+    let pathname = "";
+    try {
+      pathname = new URL(request.url || "", "http://localhost").pathname;
+    } catch { /* malformed URL — rejected below */ }
+    if (
+      pathname === "/live" &&
+      isAllowedHostHeader(request.headers.host) &&
+      isAllowedOrigin(request.headers.origin)
+    ) {
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit("connection", ws, request);
       });
@@ -875,11 +1040,24 @@ async function startServer() {
       // Track running transcription state for auto memory consolidation
       let dialogueHistory: { role: string; text: string }[] = [];
       let currentModelResponseText = "";
+      let currentUserText = "";
+
+      // Forward to the browser only while its socket is still open; a late
+      // Gemini message after the client left must not throw.
+      const sendToClient = (payload: unknown) => {
+        if (clientWs.readyState === clientWs.OPEN) {
+          clientWs.send(JSON.stringify(payload));
+        }
+      };
       
       const session = await ai.live.connect({
         model: "gemini-3.1-flash-live-preview",
         config: {
           responseModalities: [Modality.AUDIO],
+          // With AUDIO responses the model sends no text parts, so captions and
+          // background memory extraction depend on these transcriptions.
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
           speechConfig: {
             voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } },
           },
@@ -1226,6 +1404,11 @@ async function startServer() {
                   parameters: { type: Type.OBJECT, properties: { max_chars: { type: Type.INTEGER, description: "Max OCR chars (default 1500)." } } }
                 },
                 {
+                  name: "desktopBrowserNavigate",
+                  description: "Navigate the current tab of the desktop Playwright automation browser to a URL (same as desktopBrowserOpen).",
+                  parameters: { type: Type.OBJECT, properties: { url: { type: Type.STRING, description: "URL to navigate to." } }, required: ["url"] }
+                },
+                {
                   name: "desktopBrowserOpen",
                   description: "Open a URL in the desktop Playwright automation browser (real Chromium, separate from holographic UI).",
                   parameters: { type: Type.OBJECT, properties: { url: { type: Type.STRING, description: "URL to open." } }, required: ["url"] }
@@ -1369,35 +1552,69 @@ async function startServer() {
         },
         callbacks: {
           onmessage: (message: LiveServerMessage) => {
-            // Audio Stream Chunk (model response audio play, 24kHz raw PCM)
-            const audio = message.serverContent?.modelTurn?.parts[0]?.inlineData?.data;
-            if (audio) {
-              clientWs.send(JSON.stringify({ type: "audio", audio }));
+            // Audio Stream Chunks (model response audio play, 24kHz raw PCM).
+            // A single message may carry several parts.
+            for (const part of message.serverContent?.modelTurn?.parts ?? []) {
+              const audio = part?.inlineData?.data;
+              if (audio) {
+                sendToClient({ type: "audio", audio });
+              }
             }
-            
+
             // Interruption flag
             if (message.serverContent?.interrupted) {
               console.log("[Debabrata Interrupted!]");
-              clientWs.send(JSON.stringify({ type: "interrupted" }));
+              sendToClient({ type: "interrupted" });
             }
-            
+
+            // User speech transcription (streamed in chunks)
+            const userText = message.serverContent?.inputTranscription?.text;
+            if (userText) {
+              sendToClient({ type: "transcription", role: "user", text: userText });
+              currentUserText += userText;
+            }
+
+            // Model speech transcription (streamed in chunks)
+            const modelText = message.serverContent?.outputTranscription?.text;
+            if (modelText) {
+              if (currentUserText.trim()) {
+                dialogueHistory.push({ role: "user", text: currentUserText.trim() });
+                currentUserText = "";
+              }
+              sendToClient({ type: "transcription", role: "model", text: modelText });
+              currentModelResponseText += modelText;
+            }
+
             // Turn Complete
             if (message.serverContent?.turnComplete) {
-              clientWs.send(JSON.stringify({ type: "turnComplete" }));
-              
+              sendToClient({ type: "turnComplete" });
+
+              if (currentUserText.trim()) {
+                dialogueHistory.push({ role: "user", text: currentUserText.trim() });
+                currentUserText = "";
+              }
               if (currentModelResponseText.trim()) {
-                dialogueHistory.push({ role: "model", text: currentModelResponseText });
+                dialogueHistory.push({ role: "model", text: currentModelResponseText.trim() });
                 currentModelResponseText = "";
               }
 
-              // Fire asynchronous memory extraction
+              // Fire asynchronous memory extraction on the not-yet-processed
+              // dialogue only. Processed lines are dropped afterwards so the
+              // same conversation isn't re-analysed (and re-added) every turn.
               if (dialogueHistory.length >= 2) {
+                const slice = dialogueHistory.slice();
                 (async () => {
                   try {
-                    const updated = await processConversationSlice(apiKey, dialogueHistory);
+                    const { status, memories: updated } = await processConversationSlice(apiKey, slice);
+                    if (status === "done") {
+                      dialogueHistory = dialogueHistory.slice(slice.length);
+                    } else if (status === "error" && dialogueHistory.length > 40) {
+                      // Keep retrying failed slices, but never grow without bound.
+                      dialogueHistory = dialogueHistory.slice(-40);
+                    }
                     if (updated) {
                       console.log("[Memory Sync] Sending refreshed memory list to client.");
-                      clientWs.send(JSON.stringify({ type: "memory_sync", memories: updated }));
+                      sendToClient({ type: "memory_sync", memories: updated });
                     }
                   } catch (err) {
                     console.error("[Memory Sync] Error running background consolidation:", err);
@@ -1405,21 +1622,7 @@ async function startServer() {
                 })();
               }
             }
-            
-            // Transcription of model output (text chunk)
-            const modelText = (message.serverContent as any)?.modelTurn?.parts?.[0]?.text;
-            if (modelText) {
-              clientWs.send(JSON.stringify({ type: "transcription", role: "model", text: modelText }));
-              currentModelResponseText += modelText;
-            }
-            
-            // User input transcription (user speech text translated by Gemini)
-            const userTextOutput = (message.serverContent as any)?.userTurn?.parts?.[0]?.text;
-            if (userTextOutput) {
-              clientWs.send(JSON.stringify({ type: "transcription", role: "user", text: userTextOutput }));
-              dialogueHistory.push({ role: "user", text: userTextOutput });
-            }
-            
+
             // Function Calls (Gemini requesting server/client tool execution)
             if (message.toolCall?.functionCalls) {
               for (const fc of message.toolCall.functionCalls) {
@@ -1427,46 +1630,50 @@ async function startServer() {
                 
                 if (fc.name === "saveCustomMemory") {
                   (async () => {
+                    // Always answer the call — an unanswered function call
+                    // leaves the live session waiting on it.
+                    let result: string;
                     try {
-                      const args = fc.args as any;
+                      const args = (fc.args ?? {}) as any;
                       const category = args.category;
-                      const text = args.text;
-                      if (category && text) {
-                        const mList = await loadMemories();
+                      const text = typeof args.text === "string" ? args.text.trim() : "";
+                      if (!text || !isMemoryCategory(category)) {
+                        result = "Memory not saved: a valid category and non-empty text are required.";
+                      } else {
                         const timestamp = new Date().toISOString();
                         const newMemory: Memory = {
-                          id: Math.random().toString(36).substring(2, 11),
+                          id: newMemoryId(),
                           category,
                           text,
                           createdAt: timestamp,
                           updatedAt: timestamp
                         };
-                        mList.push(newMemory);
-                        await saveMemories(mList);
-                        
-                        // Sync immediately with the React client
-                        clientWs.send(JSON.stringify({ type: "memory_sync", memories: mList }));
-                        
-                        // Send success code back to live link
-                        session.sendToolResponse({
-                          functionResponses: [
-                            {
-                              name: fc.name,
-                              response: { output: { result: "Memory successfully captured and persisted in connections core." } },
-                              id: fc.id
-                            }
-                          ]
+                        const mList = await updateMemories((memories) => {
+                          const next = [...memories, newMemory];
+                          return { memories: next, result: next };
                         });
+
+                        // Sync immediately with the React client
+                        sendToClient({ type: "memory_sync", memories: mList });
+                        result = "Memory successfully captured and persisted in connections core.";
                       }
                     } catch (err: any) {
                       console.error("saveCustomMemory execution failure:", err);
+                      result = `Memory could not be saved: ${err?.message || err}`;
+                    }
+                    try {
+                      session.sendToolResponse({
+                        functionResponses: [{ name: fc.name, response: { output: { result } }, id: fc.id }]
+                      });
+                    } catch (err) {
+                      console.error("saveCustomMemory response failure:", err);
                     }
                   })();
                 } else if (DESKTOP_TOOLS.has(fc.name)) {
                   // ── Desktop control tools: route to Python agent ──
                   (async () => {
                     console.log(`[Desktop Agent] Routing ${fc.name} to Python backend...`);
-                    const agentResult = await callDesktopAgent(fc.name, fc.args as Record<string, unknown>);
+                    const agentResult = await callDesktopAgent(fc.name, (fc.args ?? {}) as Record<string, unknown>);
 
                     if (agentResult.ok) {
                       const output = agentResult.result ?? { result: "Done." };
@@ -1490,23 +1697,33 @@ async function startServer() {
                     }
                   })();
                 } else {
-                  clientWs.send(JSON.stringify({
+                  sendToClient({
                     type: "toolCall",
                     callId: fc.id,
                     name: fc.name,
-                    args: fc.args
-                  }));
+                    args: fc.args ?? {}
+                  });
                 }
               }
             }
           },
+          onerror: (e: any) => {
+            console.error("Gemini Live session error:", e?.message || e);
+            logError(`LIVE_SESSION_ERROR: ${e?.message || e}`);
+          },
           onclose: () => {
             console.log("Gemini Live session closed");
-            clientWs.send(JSON.stringify({ type: "status", status: "session_closed" }));
+            sendToClient({ type: "status", status: "session_closed" });
           }
         }
       });
       
+      // The browser may have disconnected while we were still connecting.
+      if (clientWs.readyState !== clientWs.OPEN) {
+        try { session.close(); } catch { /* already closed */ }
+        return;
+      }
+
       clientWs.send(JSON.stringify({ type: "status", status: "connected" }));
       
       clientWs.on("message", (rawMsg) => {
@@ -1545,6 +1762,7 @@ async function startServer() {
       
     } catch (err: any) {
       console.error("Error connecting to Gemini Live API:", err);
+      if (clientWs.readyState !== clientWs.OPEN) return;
       clientWs.send(JSON.stringify({ 
         type: "error", 
         error: `Could not connect to Gemini: ${err.message || err}` 
@@ -1574,7 +1792,20 @@ async function startServer() {
     });
   }
 
-  server.listen(PORT, "0.0.0.0", () => {
+  // Bind to loopback only: the API has no authentication (it can change the
+  // API key, read/delete memories and drive the desktop agent), so it must not
+  // be reachable from other machines on the network. Set DEBABRATA_HOST to
+  // override deliberately (e.g. "0.0.0.0" inside a container).
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    const msg = err.code === "EADDRINUSE"
+      ? `Port ${PORT} is already in use — is another DEBABRATA instance (or dev server) running?`
+      : `Server error: ${err.message}`;
+    console.error(`[Server] ${msg}`);
+    logError(`SERVER_LISTEN_ERROR: ${msg}`);
+    process.exit(1);
+  });
+
+  server.listen(PORT, HOST, () => {
     logStartup(`DEBABRATA V2 server started on http://localhost:${PORT}`);
     console.log(`[Server] Running on http://localhost:${PORT}`);
     // Kick off the desktop agent (probe + auto-spawn) immediately on boot.

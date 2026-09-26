@@ -48,7 +48,7 @@ for /l %%i in (1,1,15) do (
     powershell -Command "try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:8765/health' -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
     if not errorlevel 1 (
         set "READY=1"
-        echo     Desktop Agent is ONLINE - 52 tools ready!
+        echo     Desktop Agent is ONLINE - desktop tools ready!
         goto :agent_ready
     )
     echo     ...waiting %%i/15

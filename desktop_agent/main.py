@@ -19,8 +19,8 @@ import traceback
 from contextlib import asynccontextmanager
 from typing import Any, Dict
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import __version__
@@ -60,14 +60,27 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Same-origin Node bridge is the only caller; allow localhost origins flexibly.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# The Node bridge (server.ts) is the only legitimate caller. It is a
+# server-side client, so it sends no Origin header. Any request carrying an
+# Origin comes from a web page in a browser — possibly a malicious site trying
+# to reach this unauthenticated agent (delete files, run scripts) — and is
+# refused. The Host check blocks DNS-rebinding attacks. No CORS headers are
+# sent, so browsers also cannot read any response.
+_ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+@app.middleware("http")
+async def _local_only(request: Request, call_next):
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0].lower()
+    if host not in _ALLOWED_HOSTS or request.headers.get("origin"):
+        log.warning(
+            "Rejected request host=%r origin=%r path=%s",
+            request.headers.get("host"),
+            request.headers.get("origin"),
+            request.url.path,
+        )
+        return JSONResponse(status_code=403, content={"ok": False, "error": "Forbidden"})
+    return await call_next(request)
 
 
 class ExecuteRequest(BaseModel):

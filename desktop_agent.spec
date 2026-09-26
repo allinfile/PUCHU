@@ -98,7 +98,7 @@ hiddenimports += [
 ]
 
 # Optional (graceful if unavailable at runtime).
-for opt in ("pytesseract", "send2trash", "nvidia_ml_py3", "pynvml"):
+for opt in ("pytesseract", "send2trash", "nvidia_ml_py3", "pynvml", "screen_brightness_control"):
     try:
         hiddenimports.append(opt)
     except Exception:

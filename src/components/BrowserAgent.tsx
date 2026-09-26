@@ -268,7 +268,12 @@ export const BrowserAgent: React.FC<BrowserAgentProps> = ({
   // Handle click interceptions from children iframe inside proxy
   useEffect(() => {
     const handleNavigationMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === "NAVIGATE" && event.data.url) {
+      // Only trust navigation requests from our own proxied iframe, on our
+      // own origin — not from arbitrary embedded or third-party frames.
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== window.location.origin) {
+        return;
+      }
+      if (event.data && event.data.type === "NAVIGATE" && typeof event.data.url === "string") {
         console.log("[Debabrata Browser] Same-origin child iframe navigated to:", event.data.url);
         navigateToUrl(event.data.url);
       }
@@ -475,7 +480,7 @@ export const BrowserAgent: React.FC<BrowserAgentProps> = ({
       return;
     }
 
-    const isDomain = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?(\?.*)?(#.*)?$/i.test(finalUrl);
+    const isDomain = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)\/?(\?.*)?(#.*)?$/i.test(finalUrl);
     if (isDomain) {
       if (!finalUrl.startsWith("http://") && !finalUrl.startsWith("https://")) {
         finalUrl = "https://" + finalUrl;

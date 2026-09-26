@@ -96,34 +96,51 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
   useEffect(() => {
     if (!isOpen) return;
     const probe = async () => {
+      // Always go through the backend proxy: the agent only accepts
+      // requests from the local DEBABRATA backend, not directly from pages.
       try {
-        // Re-use the local agent directly (same machine, same browser).
-        const res = await fetch("http://127.0.0.1:8765/health", { cache: "no-store" });
-        if (!res.ok) {
-          setAgentHealth({ online: false });
+        const res = await fetch("/api/agent-health", { cache: "no-store" });
+        if (res.ok) {
+          const d = await res.json();
+          setAgentHealth({ online: !!d.online, toolCount: d.tool_count });
           return;
         }
-        const data = await res.json();
-        setAgentHealth({ online: true, toolCount: data.tool_count });
       } catch {
-        // Cross-origin may fail; try the server proxy as a fallback.
-        try {
-          const res2 = await fetch("/api/agent-health", { cache: "no-store" });
-          if (res2.ok) {
-            const d = await res2.json();
-            setAgentHealth({ online: !!d.online, toolCount: d.tool_count });
-            return;
-          }
-        } catch {
-          /* ignore */
-        }
-        setAgentHealth({ online: false });
+        /* ignore */
       }
+      setAgentHealth({ online: false });
     };
     probe();
     const id = setInterval(probe, 5000);
     return () => clearInterval(id);
   }, [isOpen]);
+
+  // Replace the Gemini API key (first-run onboarding is in ApiKeyGate; this
+  // lets the user fix a revoked/expired key without reinstalling).
+  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [apiKeyStatus, setApiKeyStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [apiKeyMessage, setApiKeyMessage] = useState("");
+
+  const submitApiKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const key = apiKeyInput.trim();
+    if (!key || apiKeyStatus === "saving") return;
+    setApiKeyStatus("saving");
+    try {
+      const res = await fetch("/api/config/apikey", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey: key }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save the key.");
+      setApiKeyInput("");
+      setApiKeyStatus("saved");
+    } catch (err) {
+      setApiKeyMessage(err instanceof Error ? err.message : "Could not save the key.");
+      setApiKeyStatus("error");
+    }
+  };
 
   const getThemeBadgeGlow = () => {
     switch (themeColor) {
@@ -226,16 +243,9 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
                     label="LAUNCH AT STARTUP"
                     description="Start Debabrata silently when Windows logs in"
                     checked={settings.autoStart}
-                    onChange={(v) => {
-                      onChange({ autoStart: v });
-                      // Persist + push to backend; the desktop agent flips the
-                      // HKCU Run registry key. We just record intent here.
-                      void fetch("/api/settings", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ autoStart: v }),
-                      }).catch(() => {});
-                    }}
+                    // onChange persists locally and syncs to the backend, which
+                    // relays the change to the desktop agent (HKCU Run key).
+                    onChange={(v) => onChange({ autoStart: v })}
                   />
 
                   <ToggleRow
@@ -380,6 +390,45 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
                       <span>✓ Clipboard</span>
                     </div>
                   </div>
+
+                  <div className="text-[10px] font-mono uppercase tracking-widest text-slate-500 pt-2">
+                    Gemini API Key
+                  </div>
+                  <form onSubmit={submitApiKey} className="space-y-1.5">
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        value={apiKeyInput}
+                        onChange={(e) => setApiKeyInput(e.target.value)}
+                        placeholder="Paste a new key to replace the current one"
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-sm text-white font-mono focus:outline-none focus:border-cyan-400/50 transition"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!apiKeyInput.trim() || apiKeyStatus === "saving"}
+                        className="px-3 py-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 text-cyan-300 text-xs font-mono tracking-wider transition hover:bg-cyan-400/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {apiKeyStatus === "saving" ? "SAVING" : "SAVE"}
+                      </button>
+                    </div>
+                    <span
+                      className={`text-[8px] uppercase font-mono ${
+                        apiKeyStatus === "error"
+                          ? "text-rose-400"
+                          : apiKeyStatus === "saved"
+                          ? "text-emerald-400"
+                          : "text-slate-500"
+                      }`}
+                    >
+                      {apiKeyStatus === "error"
+                        ? apiKeyMessage
+                        : apiKeyStatus === "saved"
+                        ? "Key saved — reconnect to use it"
+                        : "Stored locally on this PC, never shown again"}
+                    </span>
+                  </form>
                 </div>
               )}
 

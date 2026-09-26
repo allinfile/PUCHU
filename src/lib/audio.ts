@@ -89,6 +89,11 @@ export class DebabrataAudioSession {
   
   private currentState: LiveState = "disconnected";
   private isActivated = false;
+  // "listening" is only entered once BOTH the microphone pipeline is ready and
+  // the server reports the Gemini session as connected; before that, audio
+  // frames would be sent into a session that doesn't exist yet and be lost.
+  private micReady = false;
+  private serverReady = false;
 
   constructor(handlers: {
     onStateChange: (state: LiveState) => void;
@@ -105,8 +110,15 @@ export class DebabrataAudioSession {
   }
 
   private setState(state: LiveState) {
+    if (this.currentState === state) return;
     this.currentState = state;
     this.onStateChange(state);
+  }
+
+  private markReadyIfComplete() {
+    if (this.isActivated && this.micReady && this.serverReady && this.currentState === "connecting") {
+      this.setState("listening");
+    }
   }
 
   public getState(): LiveState {
@@ -123,22 +135,28 @@ export class DebabrataAudioSession {
   }
 
   // Requests microphone and creates connections
-  public async connect() {
+  public async connect(options: { micDeviceId?: string } = {}) {
     if (this.isActivated) return;
     this.isActivated = true;
+    this.micReady = false;
+    this.serverReady = false;
     this.setState("connecting");
 
     try {
       // 1. Establish custom WebSocket server bridge
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      this.ws = new WebSocket(`${protocol}//${window.location.host}/live`);
-      this.ws.binaryType = "blob";
+      const socket = new WebSocket(`${protocol}//${window.location.host}/live`);
+      this.ws = socket;
+      socket.binaryType = "blob";
+      // Events from a socket that has since been replaced (disconnect followed
+      // by a quick reconnect) must not tear down the new session.
+      const isCurrent = () => this.ws === socket;
 
-      this.ws.onopen = async () => {
+      socket.onopen = async () => {
         console.log("[Debabrata] Connected to server side WS bridge");
         try {
           // Guard against early user disconnect during connection setup
-          if (!this.isActivated) return;
+          if (!this.isActivated || !isCurrent()) return;
 
           // Safe, cross-browser AudioContext initialization
           const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -167,16 +185,28 @@ export class DebabrataAudioSession {
           this.outputAnalyser.connect(this.outputAudioCtx.destination);
           
           // Obtain User Microphone layout
-          const stream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true,
+          const baseConstraints: MediaTrackConstraints = {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          };
+          let stream: MediaStream;
+          if (options.micDeviceId) {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({
+                audio: { ...baseConstraints, deviceId: { exact: options.micDeviceId } }
+              });
+            } catch (deviceErr) {
+              // The saved microphone may have been unplugged — fall back to default.
+              console.warn("[Debabrata] Selected microphone unavailable, using default:", deviceErr);
+              stream = await navigator.mediaDevices.getUserMedia({ audio: baseConstraints });
             }
-          });
+          } else {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: baseConstraints });
+          }
 
           // Safeguard: Check if we disconnected while waiting for user to grant mic permissions
-          if (!this.isActivated || !this.inputAudioCtx || !this.outputAudioCtx) {
+          if (!this.isActivated || !isCurrent() || !this.inputAudioCtx || !this.outputAudioCtx) {
             stream.getTracks().forEach((track) => {
               try {
                 track.stop();
@@ -214,16 +244,19 @@ export class DebabrataAudioSession {
           };
 
           // Sound setups are fully functional
-          this.setState("listening");
+          this.micReady = true;
+          this.markReadyIfComplete();
 
         } catch (audioError: any) {
+          if (!isCurrent()) return;
           console.error("Audio Context or Microphone Initialization Failed:", audioError);
           this.onError(`Permission error: ${audioError.message || "Microphone required for holographic Live link."}`);
           this.disconnect();
         }
       };
 
-      this.ws.onmessage = async (event) => {
+      socket.onmessage = async (event) => {
+        if (!isCurrent()) return;
         try {
           const data = JSON.parse(event.data);
           
@@ -240,7 +273,8 @@ export class DebabrataAudioSession {
             if (data.status === "connecting_gemini") {
               // Wait for Gemini Live connection
             } else if (data.status === "connected") {
-              this.setState("listening");
+              this.serverReady = true;
+              this.markReadyIfComplete();
             } else if (data.status === "session_closed") {
               this.disconnect();
             }
@@ -300,13 +334,15 @@ export class DebabrataAudioSession {
         }
       };
 
-      this.ws.onerror = (wsError) => {
+      socket.onerror = (wsError) => {
+        if (!isCurrent()) return;
         console.error("WebSocket transport error:", wsError);
         this.onError("Holographic network link lost. Please check connection.");
         this.disconnect();
       };
 
-      this.ws.onclose = () => {
+      socket.onclose = () => {
+        if (!isCurrent()) return;
         console.log("WebSocket connection closed");
         this.disconnect();
       };
@@ -333,13 +369,16 @@ export class DebabrataAudioSession {
     this.activeSources = [];
     this.nextStartTime = 0;
     
-    // Set state back to user listening
-    this.setState("listening");
+    // Set state back to user listening (unless the session is gone/not ready)
+    if (this.currentState === "speaking") {
+      this.setState("listening");
+    }
   }
 
   // Direct raw PCM chunk scheduled playback at 24kHz
   private playAudioPCMChunk(base64Audio: string) {
     if (!this.outputAudioCtx || !this.outputGainNode) return;
+    if (this.currentState === "disconnected" || this.currentState === "connecting") return;
 
     try {
       this.setState("speaking");
@@ -391,15 +430,26 @@ export class DebabrataAudioSession {
   // Fully cleanup and release microphones & connection sockets
   public disconnect() {
     this.isActivated = false;
+    this.micReady = false;
+    this.serverReady = false;
     this.setState("disconnected");
 
-    // Close WS socket
+    // Close WS socket (clear the field first so its onclose is ignored)
     if (this.ws) {
-      try {
-        this.ws.close();
-      } catch (e) {}
+      const socket = this.ws;
       this.ws = null;
+      try {
+        socket.close();
+      } catch (e) {}
     }
+
+    // Stop any audio still scheduled for playback
+    this.activeSources.forEach((source) => {
+      try {
+        source.onended = null;
+        source.stop();
+      } catch (e) {}
+    });
 
     // Stop and release user microphone streams
     if (this.micStream) {

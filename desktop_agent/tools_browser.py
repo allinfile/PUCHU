@@ -60,13 +60,28 @@ def _run(coro):
 
 
 async def _ensure_browser_async() -> Any:
+    # If the user closed the browser window, the cached objects are dead:
+    # reading page.url still "works" on a closed page, so check explicitly.
+    if STATE.browser is not None:
+        try:
+            alive = STATE.browser.is_connected()
+        except Exception:
+            alive = False
+        if not alive:
+            try:
+                if STATE.playwright is not None:
+                    await STATE.playwright.stop()
+            except Exception:
+                pass
+            STATE.reset_playwright()
+
     if STATE.page is not None:
         try:
-            # Health check: a cheap op; if the page died, recreate.
-            _ = STATE.page.url
-            return STATE.page
+            if not STATE.page.is_closed():
+                return STATE.page
         except Exception:
-            STATE.reset_playwright()
+            pass
+        STATE.page = None
 
     if STATE.playwright is None:
         from playwright.async_api import async_playwright
@@ -83,7 +98,7 @@ async def _ensure_browser_async() -> Any:
     if STATE.context is None:
         STATE.context = await STATE.browser.new_context(viewport=None)
 
-    pages = STATE.context.pages
+    pages = [p for p in STATE.context.pages if not p.is_closed()]
     if pages:
         STATE.page = pages[-1]
     else:

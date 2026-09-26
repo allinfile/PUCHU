@@ -95,6 +95,11 @@ function startBackend() {
   if (fs.existsSync(agentExe)) {
     env.DEBABRATA_AGENT_EXE = agentExe;
   }
+  // Lets the desktop agent's enableAutoStart register the installed app
+  // itself (the portable build runs from a temp dir, so prefer its real file).
+  if (app.isPackaged) {
+    env.DEBABRATA_APP_EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+  }
 
   serverProcess = spawn(process.execPath, [SERVER_ENTRY], {
     cwd: APP_ROOT,
@@ -222,12 +227,15 @@ function createMainWindow() {
 
   // Open external links (http/https to non-local hosts) in the real browser
   // instead of navigating the app window.
+  // Anything that isn't http(s) (file:, custom protocols, ...) is refused.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http') && !url.startsWith(SERVER_ORIGIN)) {
-      shell.openExternal(url);
-      return { action: 'deny' };
+    if (url.startsWith(`${SERVER_ORIGIN}/`) || url === SERVER_ORIGIN) {
+      return { action: 'allow' };
     }
-    return { action: 'allow' };
+    if (/^https?:\/\//i.test(url)) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
   });
 
   mainWindow.once('ready-to-show', () => {

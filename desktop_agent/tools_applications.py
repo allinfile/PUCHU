@@ -213,15 +213,18 @@ def close_application(args: Dict[str, Any]) -> Dict[str, Any]:
     spec = _resolve_app(str(name))
     image = spec["image"]
     # Graceful close first (WM_CLOSE via taskkill), then force if requested.
-    graceful_flag = "" if force else ""
-    force_flag = " /F" if force else ""
+    cmd = ["taskkill", "/IM", str(image)]
+    if force:
+        cmd.append("/F")
     try:
         # taskkill returns non-zero if the process isn't running — that's fine.
+        # Argument list (no shell) so the image name is never shell-parsed.
         subprocess.run(
-            f'taskkill /IM "{image}"{graceful_flag}{force_flag}',
-            shell=True,
+            cmd,
+            shell=False,
             capture_output=True,
             timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except Exception as e:  # noqa: BLE001
         raise ToolError(f"Could not close {spec['label']}: {e}") from e

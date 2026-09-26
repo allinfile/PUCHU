@@ -102,6 +102,12 @@ export class DebabrataWakeWordDetector {
     this.debounceMs = Math.round(7000 - (this.sensitivity / 100) * 5500);
     this.intended = true;
     this.consecutiveErrors = 0;
+    // A restart scheduled by a previous run would otherwise launch a second,
+    // competing recognizer after this one.
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
     this.launch();
     return true;
   }
@@ -167,6 +173,11 @@ export class DebabrataWakeWordDetector {
         if (err === "no-speech" || err === "aborted") return;
         this.consecutiveErrors++;
         this.setState("error");
+        // Permission denied is permanent until the user changes it: stop
+        // restarting instead of looping forever.
+        if (err === "not-allowed" || err === "service-not-allowed") {
+          this.intended = false;
+        }
       };
 
       rec.onend = () => {
@@ -181,8 +192,10 @@ export class DebabrataWakeWordDetector {
       rec.start();
     } catch {
       this.setState("error");
-      // Retry once shortly.
-      this.restartTimer = setTimeout(() => this.launch(), 1000);
+      // Retry with the same capped backoff as onend.
+      this.consecutiveErrors++;
+      const delay = Math.min(1000 * this.consecutiveErrors * 2, 15000);
+      this.restartTimer = setTimeout(() => this.launch(), Math.max(1000, delay));
     }
   }
 

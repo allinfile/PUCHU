@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { randomUUID } from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import { Memory, MemoryTransaction } from "./src/lib/memoryTypes";
 import { dataFile } from "./server_paths";
@@ -6,10 +7,23 @@ import { dataFile } from "./server_paths";
 const MEMORY_FILE = dataFile("memories.json");
 
 // Safe file operations with fallback
+export const MEMORY_CATEGORIES = [
+  "identity", "preference", "goal", "project", "relationship", "emotional", "behavior",
+] as const;
+
+export function isMemoryCategory(value: unknown): value is Memory["category"] {
+  return typeof value === "string" && (MEMORY_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function newMemoryId(): string {
+  return randomUUID().replace(/-/g, "").substring(0, 12);
+}
+
 export async function loadMemories(): Promise<Memory[]> {
   try {
     const data = await fs.readFile(MEMORY_FILE, "utf-8");
-    return JSON.parse(data) as Memory[];
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? (parsed as Memory[]) : [];
   } catch (error: any) {
     // If file doesn't exist, return empty array
     if (error.code === "ENOENT") {
@@ -20,13 +34,34 @@ export async function loadMemories(): Promise<Memory[]> {
   }
 }
 
+// Writes go to a temp file first and are then renamed over the real file, so a
+// crash mid-write can never leave a truncated/corrupt memories.json behind.
+// Errors propagate so callers (REST handlers) can report real failures.
 export async function saveMemories(memories: Memory[]): Promise<void> {
-  try {
-    await fs.writeFile(MEMORY_FILE, JSON.stringify(memories, null, 2), "utf-8");
-    console.log(`[Memory] Saved ${memories.length} memories successfully.`);
-  } catch (error) {
-    console.error("[Memory] Error writing memory file:", error);
-  }
+  const tmp = `${MEMORY_FILE}.${process.pid}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(memories, null, 2), "utf-8");
+  await fs.rename(tmp, MEMORY_FILE);
+  console.log(`[Memory] Saved ${memories.length} memories successfully.`);
+}
+
+// All read-modify-write cycles are serialized through this queue. Without it,
+// the REST API, saveCustomMemory and the background consolidation could each
+// load the file, modify their own copy and overwrite each other's changes.
+let memoryQueue: Promise<unknown> = Promise.resolve();
+
+export function updateMemories<T>(
+  mutate: (memories: Memory[]) => { memories: Memory[]; result: T } | Promise<{ memories: Memory[]; result: T }>
+): Promise<T> {
+  const run = memoryQueue.then(async () => {
+    const current = await loadMemories();
+    const { memories, result } = await mutate(current);
+    if (memories !== current) {
+      await saveMemories(memories);
+    }
+    return result;
+  });
+  memoryQueue = run.catch(() => undefined);
+  return run;
 }
 
 // Format memory core to system instruction injections
@@ -78,20 +113,30 @@ export function formatSystemInstructionsWithMemories(baseInstruction: string, me
   return baseInstruction + memoryBlock;
 }
 
+/**
+ * "done"  — the slice was analysed (with or without changes); callers may drop it.
+ * "busy"  — nothing happened; callers should keep the slice for the next attempt.
+ * "error" — the analysis failed; callers keep the slice so it can be retried.
+ */
+export interface ConsolidationResult {
+  status: "done" | "busy" | "error";
+  memories: Memory[] | null;
+}
+
 // Background memory consolidation queue lock
 let isConsolidating = false;
 
 export async function processConversationSlice(
   apiKey: string,
   dialogueHistory: { role: string; text: string }[]
-): Promise<Memory[] | null> {
+): Promise<ConsolidationResult> {
   if (isConsolidating) {
     console.log("[Memory] Consolidation loop busy, skipping slice processing");
-    return null;
+    return { status: "busy", memories: null };
   }
 
   if (dialogueHistory.length < 2) {
-    return null;
+    return { status: "busy", memories: null };
   }
 
   isConsolidating = true;
@@ -180,19 +225,20 @@ ${dialogueContext}
 
     if (transactions.length === 0) {
       console.log("[Memory] Zero transactions generated. Ignored routine conversations.");
-      isConsolidating = false;
-      return null;
+      return { status: "done", memories: null };
     }
 
     console.log(`[Memory] Processing ${transactions.length} memory updates:`, JSON.stringify(transactions));
 
-    let updatedMemories = [...currentMemories];
     const timestamp = new Date().toISOString();
+    const updatedMemories = await updateMemories((fresh) => {
+    let updatedMemories = [...fresh];
 
     for (const trx of transactions) {
+      if (!trx || (trx.action !== "REMOVE" && (!trx.text || !isMemoryCategory(trx.category)))) continue;
       if (trx.action === "ADD") {
         const newMemory: Memory = {
-          id: Math.random().toString(36).substring(2, 11),
+          id: newMemoryId(),
           category: trx.category,
           text: trx.text,
           createdAt: timestamp,
@@ -211,7 +257,7 @@ ${dialogueContext}
         } else {
           // Fallback, treat as ADD if ID not matched
           const newMemory: Memory = {
-            id: Math.random().toString(36).substring(2, 11),
+            id: newMemoryId(),
             category: trx.category,
             text: trx.text,
             createdAt: timestamp,
@@ -223,14 +269,15 @@ ${dialogueContext}
         updatedMemories = updatedMemories.filter(m => m.id !== trx.id);
       }
     }
+    return { memories: updatedMemories, result: updatedMemories };
+    });
 
-    await saveMemories(updatedMemories);
-    isConsolidating = false;
-    return updatedMemories;
+    return { status: "done", memories: updatedMemories };
 
   } catch (error) {
     console.error("[Memory] Consolidation failure:", error);
+    return { status: "error", memories: null };
+  } finally {
     isConsolidating = false;
-    return null;
   }
 }

@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+release/
+build/
+agent_dist/
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Secrets & per-user runtime data (never commit)
+.env
+.env.*
+secrets.json
+logs/
+*.tmp
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

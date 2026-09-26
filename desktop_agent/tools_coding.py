@@ -67,16 +67,20 @@ def _detect_python() -> str:
     most reliable choice. Falls back to a known Windows location.
     """
     exe = sys.executable
-    if exe and Path(exe).exists():
+    # In the packaged (PyInstaller) build sys.executable is the frozen agent
+    # exe itself, not a Python interpreter — running a script with it would
+    # just start a second agent. Only use it when running from source.
+    if exe and Path(exe).exists() and not getattr(sys, "frozen", False):
         return exe
     candidates = [
+        os.environ.get("DEBABRATA_PYTHON", ""),
         r"C:\Users\MSI\AppData\Local\Programs\Python\Python311\python.exe",
         r"C:\Python311\python.exe",
         "python",
         "python3",
     ]
     for c in candidates:
-        if shutil.which(c):
+        if c and shutil.which(c):
             return c
     raise ToolError("No usable Python interpreter found on this system.")
 
@@ -175,7 +179,13 @@ def run_python_script(args: Dict[str, Any]) -> Dict[str, Any]:
     script_args: List[str] = args.get("args") or []
     if isinstance(script_args, str):
         script_args = [script_args]
-    timeout = int(args.get("timeout", 30))
+    # Must finish before the Node bridge gives up on the request (25 s),
+    # otherwise the result is lost while the script keeps running.
+    try:
+        timeout = int(args.get("timeout", 20))
+    except (TypeError, ValueError):
+        timeout = 20
+    timeout = max(1, min(timeout, 20))
 
     cmd = [interpreter, str(p)] + [str(a) for a in script_args]
     try:
@@ -185,6 +195,7 @@ def run_python_script(args: Dict[str, Any]) -> Dict[str, Any]:
             text=True,
             timeout=timeout,
             cwd=str(p.parent),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.TimeoutExpired:
         return {

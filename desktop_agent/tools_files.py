@@ -17,6 +17,7 @@ import fnmatch
 import os
 import platform
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -70,16 +71,23 @@ def _resolve_file(path: Optional[str], *, must_exist: bool = False) -> Path:
     return p
 
 
-def _ensure_safe(p: Path, allow_anywhere: bool = False) -> None:
+def _ensure_safe(p: Path, allow_anywhere: bool = False, allow_root: bool = True) -> None:
     if allow_anywhere:
         return
-    real = str(p)
+    # normcase: Windows paths are case-insensitive ("c:\users" == "C:\Users").
+    real = os.path.normcase(str(p))
     for root in SAFE_ROOTS:
         try:
-            root_real = str(root.resolve())
+            root_real = os.path.normcase(str(root.resolve()))
         except Exception:
             continue
-        if real == root_real or real.startswith(root_real + os.sep):
+        if real == root_real:
+            if allow_root:
+                return
+            raise ToolError(
+                f"Refusing to modify the top-level folder '{p}' itself."
+            )
+        if real.startswith(root_real.rstrip(os.sep) + os.sep):
             return
     raise ToolError(
         f"Path '{p}' is outside DEBABRATA's safe folders (Desktop, Documents, "
@@ -127,7 +135,7 @@ def rename_file(args: Dict[str, Any]) -> Dict[str, Any]:
     if not new_name:
         raise ToolError("Parameter 'new_name' is required.")
     p = _resolve_file(path, must_exist=True)
-    _ensure_safe(p)
+    _ensure_safe(p, allow_root=False)
     target = (p.parent / str(new_name)).resolve()
     _ensure_safe(target)
     if target.exists():
@@ -141,7 +149,7 @@ def delete_file(args: Dict[str, Any]) -> Dict[str, Any]:
     path = args.get("path")
     permanent = bool(args.get("permanent", False))
     p = _resolve_file(path, must_exist=True)
-    _ensure_safe(p)
+    _ensure_safe(p, allow_root=False)
 
     if permanent:
         if p.is_dir():
@@ -171,8 +179,10 @@ def delete_file(args: Dict[str, Any]) -> Dict[str, Any]:
 def move_file(args: Dict[str, Any]) -> Dict[str, Any]:
     path = args.get("path")
     destination = args.get("destination")
+    if not destination:
+        raise ToolError("Parameter 'destination' is required.")
     p = _resolve_file(path, must_exist=True)
-    _ensure_safe(p)
+    _ensure_safe(p, allow_root=False)
     dest = Path(os.path.expandvars(os.path.expanduser(str(destination)))).resolve()
     # If destination is an existing directory, keep the filename.
     if dest.is_dir():
@@ -192,7 +202,8 @@ def open_folder(args: Dict[str, Any]) -> Dict[str, Any]:
         raise ToolError(f"Folder does not exist: {folder}")
     # Explorer on Windows, open elsewhere.
     if platform.system() == "Windows":
-        subprocess.Popen(f'explorer "{folder}"', shell=True, close_fds=True)
+        # Argument list, no shell: the path is never parsed by cmd.exe.
+        subprocess.Popen(["explorer", str(folder)], close_fds=True)
     elif platform.system() == "Darwin":
         subprocess.Popen(["open", str(folder)], close_fds=True)
     else:
@@ -246,7 +257,14 @@ def search_files(args: Dict[str, Any]) -> Dict[str, Any]:
         raise ToolError(f"Folder does not exist: {folder}")
 
     matches: List[str] = []
+    # Walking a whole home folder can take minutes; stay well inside the
+    # Node bridge's 25 s request timeout and report partial results instead.
+    deadline = time.monotonic() + 18.0
+    timed_out = False
     for root, _dirs, files in os.walk(folder):
+        if time.monotonic() > deadline:
+            timed_out = True
+            break
         for fname in files:
             if fnmatch.fnmatch(fname.lower(), pattern.lower()):
                 matches.append(os.path.join(root, fname))
@@ -256,7 +274,8 @@ def search_files(args: Dict[str, Any]) -> Dict[str, Any]:
             break
 
     return {
-        "result": f"Found {len(matches)} file(s) matching '{pattern}' under {folder}",
+        "result": f"Found {len(matches)} file(s) matching '{pattern}' under {folder}"
+        + (" (search stopped early — narrow the folder for complete results)" if timed_out else ""),
         "matches": matches,
         "count": len(matches),
     }

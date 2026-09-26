@@ -10,6 +10,8 @@
 # Python version is new enough, so pinning exactly (==) means this file goes
 # stale and starts failing to install on its own as Python itself updates.
 # `pip install -r` always picks the latest version satisfying these bounds.
+# Windows-only packages carry a platform marker so the file also installs
+# cleanly elsewhere (e.g. for development/testing on Linux or macOS).
 #
 # NOTE: pytesseract also requires the Tesseract OCR engine to be installed
 #       on Windows (https://github.com/UB-Mannheim/tesseract/wiki). OCR tools
@@ -21,13 +23,15 @@ uvicorn[standard]>=0.34.0
 pyautogui>=0.9.54
 playwright>=1.49.1
 psutil>=6.1.1
-pywin32>=311
+pywin32>=311 ; sys_platform == "win32"
 pyperclip>=1.9.0
 pytesseract>=0.3.13
 Pillow>=11.0.0
-pycaw>=20230407
-pygetwindow>=0.0.9
+pycaw>=20230407 ; sys_platform == "win32"
+pygetwindow>=0.0.9 ; sys_platform == "win32"
 Send2Trash>=1.8.3
 python-multipart>=0.0.20
 # Best-effort NVIDIA GPU stats; optional import (graceful fallback if absent)
 nvidia-ml-py3>=7.352.0
+# Brightness control (a PowerShell/WMI fallback is used if this is missing)
+screen-brightness-control>=0.24.0

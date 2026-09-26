@@ -49,7 +49,7 @@ def _ensure_launcher_exists() -> str:
         return path
     # Best-effort creation of a silent launcher that starts both backends.
     py_candidates = [
-        r"C:\\Users\\MSI\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+        r"C:\Users\MSI\AppData\Local\Programs\Python\Python311\python.exe",
         "python",
         "python3",
     ]
@@ -73,7 +73,7 @@ def _ensure_launcher_exists() -> str:
         ]
     )
     try:
-        with open(path, "w", encoding="utf-8", newline="\\r\\n") as fh:
+        with open(path, "w", encoding="utf-8", newline="\r\n") as fh:
             fh.write(body)
     except OSError as e:  # pragma: no cover - filesystem error
         raise ToolError(f"Could not create silent launcher: {e}") from e
@@ -128,11 +128,20 @@ def enable_auto_start(args: Dict[str, Any]) -> Dict[str, Any]:
     """Create the Windows startup entry pointing at the silent launcher."""
     if not _is_windows():
         raise ToolError("Auto-start is only supported on Windows.")
-    launcher = _ensure_launcher_exists()
     import winreg  # type: ignore[import-not-found]
 
-    # Quote the path so spaces in the project dir don't break the command.
-    command = f'cmd /c "{launcher}"'
+    # Packaged desktop app: Electron passes its own executable path down via
+    # DEBABRATA_APP_EXE — start that directly. (A frozen agent has no project
+    # folder to hold the .bat launcher; _project_root() would point into a
+    # temporary PyInstaller directory.)
+    app_exe = os.environ.get("DEBABRATA_APP_EXE", "")
+    if app_exe and os.path.isfile(app_exe):
+        launcher = app_exe
+        command = f'"{app_exe}"'
+    else:
+        launcher = _ensure_launcher_exists()
+        # Quote the path so spaces in the project dir don't break the command.
+        command = f'cmd /c "{launcher}"'
     try:
         with _open_run_key() as key:
             winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, command)

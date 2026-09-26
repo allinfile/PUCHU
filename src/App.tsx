@@ -240,6 +240,10 @@ export default function App() {
   };
   const [modelCaption, setModelCaption] = useState<string>("");
   const [activeProjectorUrl, setActiveProjectorUrl] = useState<string | null>(null);
+  // The tool-call handler is registered once on mount, so it reads the
+  // current projector URL through a ref instead of a stale closure value.
+  const activeProjectorUrlRef = useRef<string | null>(null);
+  useEffect(() => { activeProjectorUrlRef.current = activeProjectorUrl; }, [activeProjectorUrl]);
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -397,7 +401,7 @@ export default function App() {
 
         if (browserTools.includes(name)) {
           // Bring up the Holographic Browser Controller if it is not active
-          if (!activeProjectorUrl) {
+          if (!activeProjectorUrlRef.current) {
             // Neutral default: only browserOpen carries a url to open directly.
             // Anything else (browserSearch, browserClick, ...) arriving before
             // the panel exists gets a blank start page rather than guessing a
@@ -407,6 +411,7 @@ export default function App() {
             if (name === "browserOpen" && args.url) {
               startingUrl = args.url;
             }
+            activeProjectorUrlRef.current = startingUrl;
             setActiveProjectorUrl(startingUrl);
           }
 
@@ -457,7 +462,7 @@ export default function App() {
     if (!sessionRef.current) return;
 
     if (state === "disconnected") {
-      await sessionRef.current.connect();
+      await sessionRef.current.connect({ micDeviceId: settings.micDeviceId });
     } else {
       sessionRef.current.disconnect();
     }

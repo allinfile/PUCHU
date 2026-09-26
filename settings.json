@@ -1,0 +1,8 @@
+{
+  "autoStart": true,
+  "wakeWordEnabled": true,
+  "wakePhrase": "Debabrata",
+  "micDeviceId": "",
+  "sensitivity": 60,
+  "animations": true
+}

@@ -1,9 +1,9 @@
 """
-Windows auto-start management for DEBABRATA (V2).
+Windows auto-start management for PUCHU (V2).
 
 Manages a single registry entry under
-    HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Debabrata
-which points at the silent launcher batch file (start-debabrata-silent.bat) located
+    HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Puchu
+which points at the silent launcher batch file (start-puchu-silent.bat) located
 in the project root. HKCU is used (no admin rights required) and the change is
 per-user.
 
@@ -25,8 +25,8 @@ from typing import Any, Dict
 from .registry import ToolError, register
 
 RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "Debabrata"
-SILENT_LAUNCHER = "start-debabrata-silent.bat"
+VALUE_NAME = "Puchu"
+SILENT_LAUNCHER = "start-puchu-silent.bat"
 
 
 def _project_root() -> str:
@@ -41,7 +41,7 @@ def _launcher_path() -> str:
 
 def _ensure_launcher_exists() -> str:
     """
-    Make sure start-debabrata-silent.bat exists in the project root.
+    Make sure start-puchu-silent.bat exists in the project root.
     If missing, write a minimal silent launcher so auto-start never breaks.
     """
     path = _launcher_path()
@@ -131,10 +131,10 @@ def enable_auto_start(args: Dict[str, Any]) -> Dict[str, Any]:
     import winreg  # type: ignore[import-not-found]
 
     # Packaged desktop app: Electron passes its own executable path down via
-    # DEBABRATA_APP_EXE — start that directly. (A frozen agent has no project
+    # PUCHU_APP_EXE — start that directly. (A frozen agent has no project
     # folder to hold the .bat launcher; _project_root() would point into a
     # temporary PyInstaller directory.)
-    app_exe = os.environ.get("DEBABRATA_APP_EXE", "")
+    app_exe = os.environ.get("PUCHU_APP_EXE", "")
     if app_exe and os.path.isfile(app_exe):
         launcher = app_exe
         command = f'"{app_exe}"'
@@ -149,7 +149,7 @@ def enable_auto_start(args: Dict[str, Any]) -> Dict[str, Any]:
         raise ToolError(f"Could not write startup registry entry: {e}") from e
 
     return {
-        "result": "Auto-start enabled. Debabrata will launch silently on next Windows login.",
+        "result": "Auto-start enabled. Puchu will launch silently on next Windows login.",
         "enabled": True,
         "launcher": launcher,
         "registry_key": f"HKCU\\{RUN_KEY_PATH}\\{VALUE_NAME}",
@@ -177,7 +177,7 @@ def disable_auto_start(args: Dict[str, Any]) -> Dict[str, Any]:
         raise ToolError(f"Could not remove startup registry entry: {e}") from e
 
     return {
-        "result": "Auto-start disabled. Debabrata will no longer launch on login.",
+        "result": "Auto-start disabled. Puchu will no longer launch on login.",
         "enabled": False,
     }
 
@@ -191,7 +191,7 @@ def get_auto_start_status(args: Dict[str, Any]) -> Dict[str, Any]:
     enabled = value is not None
     return {
         "result": (
-            "Auto-start is ENABLED. Debabrata launches on Windows login."
+            "Auto-start is ENABLED. Puchu launches on Windows login."
             if enabled
             else "Auto-start is DISABLED."
         ),

@@ -22,7 +22,7 @@ from typing import Any, Dict, Optional
 
 from .registry import ToolError, register
 
-SCREENSHOTS_DIR = Path(os.path.expanduser("~")) / "Pictures" / "DebabrataScreenshots"
+SCREENSHOTS_DIR = Path(os.path.expanduser("~")) / "Pictures" / "PuchuScreenshots"
 
 
 def _capture() -> "Any":

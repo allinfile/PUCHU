@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { DebabrataAudioSession, LiveState } from "./lib/audio";
-import { DebabrataCoreVisualizer, DebabrataEmotion } from "./components/DebabrataCoreVisualizer";
+import { PuchuAudioSession, LiveState } from "./lib/audio";
+import { PuchuCoreVisualizer, PuchuEmotion } from "./components/PuchuCoreVisualizer";
 import { BrowserAgent } from "./components/BrowserAgent";
 import { 
   Power, 
@@ -27,8 +27,8 @@ import { motion, AnimatePresence } from "motion/react";
 import { Memory, MemoryCategory } from "./lib/memoryTypes";
 import { MemoryDashboard } from "./components/MemoryDashboard";
 import { SettingsPanel } from "./components/SettingsPanel";
-import { DebabrataSettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from "./lib/settingsStore";
-import { DebabrataWakeWordDetector } from "./lib/wakeWord";
+import { PuchuSettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from "./lib/settingsStore";
+import { PuchuWakeWordDetector } from "./lib/wakeWord";
 
 export default function App() {
   const [state, setState] = useState<LiveState>("disconnected");
@@ -219,12 +219,12 @@ export default function App() {
     await startScreenSharing();
   };
 
-  const [activeEmotion, setActiveEmotion] = useState<DebabrataEmotion>("idle");
+  const [activeEmotion, setActiveEmotion] = useState<PuchuEmotion>("idle");
   const [themeColor, setThemeColor] = useState<string>("charcoal");
   const [userCaption, setUserCaption] = useState<string>("");
   const [characterState, setCharacterState] = useState<"idle" | "thinking" | "talking">("idle");
 
-  const detectEmotionFromText = (text: string): DebabrataEmotion => {
+  const detectEmotionFromText = (text: string): PuchuEmotion => {
     const lower = text.toLowerCase();
     if (lower.includes("haha") || lower.includes("lol") || lower.includes("funny") || lower.includes("joke") || lower.includes("hehe") || lower.includes("wink")) return "playful";
     if (lower.includes("happy") || lower.includes("harmony") || lower.includes("glad") || lower.includes("joy") || lower.includes("wonderful") || lower.includes("love") || lower.includes("smile")) return "happy";
@@ -247,7 +247,7 @@ export default function App() {
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  // Debabrata Autopilot system controller state
+  // Puchu Autopilot system controller state
   const [browserTrigger, setBrowserTrigger] = useState<{
     type: string;
     args: any;
@@ -255,25 +255,25 @@ export default function App() {
     callback: (res: any) => void;
   } | null>(null);
 
-  // Debabrata recollections database core state
+  // Puchu recollections database core state
   const [memories, setMemories] = useState<Memory[]>([]);
   const [showMemoryDashboard, setShowMemoryDashboard] = useState<boolean>(false);
 
   // V2: Settings + wake word state
-  const [settings, setSettings] = useState<DebabrataSettings>(() => loadSettings());
+  const [settings, setSettings] = useState<PuchuSettings>(() => loadSettings());
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const showSettingsRef = useRef<boolean>(false);
   useEffect(() => { showSettingsRef.current = showSettings; }, [showSettings]);
 
   // V2: Wake word detector instance (Web Speech API, lives for the app lifetime)
-  const wakeDetectorRef = useRef<DebabrataWakeWordDetector | null>(null);
+  const wakeDetectorRef = useRef<PuchuWakeWordDetector | null>(null);
   // Ref indirection so the wake-word callback always calls the latest connect
   // handler, regardless of where it's declared in the component body.
   const connectHandlerRef = useRef<() => void>(() => {});
 
   // Initialize wake detector once on mount.
   useEffect(() => {
-    const det = new DebabrataWakeWordDetector();
+    const det = new PuchuWakeWordDetector();
     wakeDetectorRef.current = det;
     return () => {
       det.stop();
@@ -289,7 +289,7 @@ export default function App() {
         phrase: settings.wakePhrase,
         sensitivity: settings.sensitivity,
         onTriggered: () => {
-          // When wake word fires, stop detector and connect DEBABRATA.
+          // When wake word fires, stop detector and connect PUCHU.
           det.stop();
           connectHandlerRef.current();
         },
@@ -300,12 +300,12 @@ export default function App() {
   }, [settings.wakeWordEnabled, settings.wakePhrase, settings.sensitivity, state]);
 
   // Handle settings changes: persist to localStorage + update state.
-  const handleSettingsChange = (patch: Partial<DebabrataSettings>) => {
+  const handleSettingsChange = (patch: Partial<PuchuSettings>) => {
     const next = saveSettings(patch);
     setSettings(next);
   };
 
-  const sessionRef = useRef<DebabrataAudioSession | null>(null);
+  const sessionRef = useRef<PuchuAudioSession | null>(null);
 
   // Fetch initial recollections from backend database
   useEffect(() => {
@@ -351,7 +351,7 @@ export default function App() {
 
   // Initialize the audio session handlers once on mount
   useEffect(() => {
-    sessionRef.current = new DebabrataAudioSession({
+    sessionRef.current = new PuchuAudioSession({
       onStateChange: (newState) => {
         setState(newState);
         if (newState === "disconnected") {
@@ -518,7 +518,7 @@ export default function App() {
 
   return (
     <div
-      id="debabrata-holographic-desktop"
+      id="puchu-holographic-desktop"
       className={`relative w-full h-screen overflow-hidden bg-[#020205] text-white ${getAmbientStyles()} theme-transition flex flex-col justify-between p-6 sm:p-10 select-none`}
     >
       {/* Ambient Background Gradients matching Frosted Glass theme */}
@@ -529,9 +529,9 @@ export default function App() {
       {/* Decorative grid pattern background */}
       <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.012)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.012)_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none opacity-40" />
 
-      {/* FULL VIEWPORT HOLOGRAPHIC STAGE: Debabrata materializes across the entire screen */}
+      {/* FULL VIEWPORT HOLOGRAPHIC STAGE: Puchu materializes across the entire screen */}
       <div className="absolute inset-0 z-0 pointer-events-none select-none">
-        <DebabrataCoreVisualizer
+        <PuchuCoreVisualizer
           session={sessionRef.current}
           state={state}
           themeColor={themeColor}
@@ -573,7 +573,7 @@ export default function App() {
             <span className="hidden sm:inline">RECALLS</span>
           </button>
 
-          {/* Real-time screen sharing toggler button inside Debabrata glass style header */}
+          {/* Real-time screen sharing toggler button inside Puchu glass style header */}
           <button 
             onClick={isScreenSharing ? stopScreenSharing : startScreenSharing}
             className={`flex items-center gap-1.5 transition text-xs font-mono tracking-widest cursor-pointer ${

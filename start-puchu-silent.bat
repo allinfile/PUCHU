@@ -1,8 +1,8 @@
 @echo off
 REM ===========================================================================
-REM DEBABRATA V2 — Silent Auto-Start Launcher
+REM PUCHU V2 — Silent Auto-Start Launcher
 REM ===========================================================================
-REM Invoked by the Windows "Run" registry key (HKCU\...\Run\Debabrata) on login.
+REM Invoked by the Windows "Run" registry key (HKCU\...\Run\Puchu) on login.
 REM Starts both backends silently (no console popups) and opens the UI tab.
 REM
 REM This script is intentionally self-contained: it locates Python, ensures the
@@ -36,7 +36,7 @@ start "" /B "%PYTHON_EXE%" -m uvicorn desktop_agent.main:app --host 127.0.0.1 --
 REM Give the agent a few seconds to come online before starting the web server.
 timeout /t 3 /nobreak >nul
 
-REM --- 3. Start the DEBABRATA web server (Node, port 3000) ------------------------
+REM --- 3. Start the PUCHU web server (Node, port 3000) ------------------------
 start "" /B cmd /c "cd /d "%PROJECT_DIR%" && npm run dev > nul 2>&1"
 
 REM --- 4. Wait for the web server to accept connections, then open the UI ----

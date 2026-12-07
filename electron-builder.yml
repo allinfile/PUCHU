@@ -1,6 +1,6 @@
-appId: com.debabrata.desktop
-productName: DEBABRATA
-copyright: Copyright © 2026 DEBABRATA
+appId: com.puchu.desktop
+productName: PUCHU
+copyright: Copyright © 2026 PUCHU
 
 directories:
   output: release
@@ -20,7 +20,7 @@ files:
 # The PyInstaller-frozen desktop agent (embeds its own Python runtime) is copied
 # verbatim into resources/agent, so the target machine needs no Python.
 extraResources:
-  - from: agent_dist/debabrata-agent
+  - from: agent_dist/puchu-agent
     to: agent
     filter: ["**/*"]
 
@@ -38,7 +38,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: DEBABRATA
+  shortcutName: PUCHU
   artifactName: ${productName}-Setup-${version}.${ext}
 
 portable:

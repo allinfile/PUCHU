@@ -1,6 +1,6 @@
 /**
- * Debabrata Playwright Local Agent Server
- * Run this locally on your machine to grant Debabrata real control over your browser!
+ * Puchu Playwright Local Agent Server
+ * Run this locally on your machine to grant Puchu real control over your browser!
  * 
  * Setup instructions:
  * 1. Make sure you have Node.js installed.
@@ -9,7 +9,7 @@
  * 4. Run: npx playwright install chromium
  * 5. Launch the server: node local-agent.js
  * 
- * This server binds to port 3001 on localhost, permitting Debabrata's web portal to issue
+ * This server binds to port 3001 on localhost, permitting Puchu's web portal to issue
  * real-time Playwright actions directly on your physical computer.
  */
 
@@ -315,7 +315,7 @@ app.post("/api/action", async (req, res) => {
       }
 
       default:
-        throw new Error(`Directive '${type}' not recognized by Debabrata's local Playwright engine.`);
+        throw new Error(`Directive '${type}' not recognized by Puchu's local Playwright engine.`);
     }
 
   } catch (err) {
@@ -327,7 +327,7 @@ app.post("/api/action", async (req, res) => {
 // Start Express server
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`\n======================================================`);
-  console.log(`🚀 Debabrata Playwright Local Agent Server Running!`);
+  console.log(`🚀 Puchu Playwright Local Agent Server Running!`);
   console.log(`📡 Listening on: http://localhost:${PORT}`);
   console.log(`======================================================\n`);
 });

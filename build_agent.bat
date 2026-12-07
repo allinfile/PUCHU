@@ -1,8 +1,8 @@
 @echo off
 REM ===========================================================================
-REM DEBABRATA — Desktop Agent build script
+REM PUCHU — Desktop Agent build script
 REM ---------------------------------------------------------------------------
-REM Builds debabrata-agent.exe from desktop_agent.spec.
+REM Builds puchu-agent.exe from desktop_agent.spec.
 REM
 REM This exists because "pip install -r requirements.txt" and "pyinstaller"
 REM MUST run under the exact same Python interpreter — PyInstaller can only
@@ -18,7 +18,7 @@ REM the project sets this — it must be passed on the command line).
 REM ===========================================================================
 
 chcp 65001 >nul
-title DEBABRATA Agent Builder
+title PUCHU Agent Builder
 color 0B
 
 set "PROJECT_DIR=%~dp0"
@@ -47,7 +47,7 @@ if not exist "%PYTHON_EXE%" (
 )
 
 echo ============================================================
-echo            DEBABRATA DESKTOP AGENT — BUILD .EXE
+echo            PUCHU DESKTOP AGENT — BUILD .EXE
 echo ============================================================
 echo   Interpreter: %PYTHON_EXE%
 echo ============================================================
@@ -63,14 +63,14 @@ echo [2/3] Installing PyInstaller into the same environment...
 if errorlevel 1 goto :builderror
 
 echo.
-echo [3/3] Building debabrata-agent.exe...
+echo [3/3] Building puchu-agent.exe...
 "%PYTHON_EXE%" -m PyInstaller desktop_agent.spec --noconfirm --distpath agent_dist
 if errorlevel 1 goto :builderror
 
 echo.
 echo ============================================================
 echo   Build complete:
-echo   %PROJECT_DIR%agent_dist\debabrata-agent\debabrata-agent.exe
+echo   %PROJECT_DIR%agent_dist\puchu-agent\puchu-agent.exe
 echo.
 echo   "npm run electron" ^(or "npm run app"/"npm run dist"^) picks this
 echo   up automatically -- electron/main.cjs looks for it at that

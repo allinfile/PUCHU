@@ -1,11 +1,11 @@
 /**
- * DEBABRATA — path & secret resolution.
+ * PUCHU — path & secret resolution.
  *
  * Separates read-only *code/asset* locations (shipped with the app) from the
  * writable *data* location (per-user, survives reinstalls). In development both
  * collapse to the project root, so existing behaviour is unchanged. When the
- * packaged Electron app launches the backend it sets DEBABRATA_DATA_DIR to a
- * writable folder under %APPDATA%\DEBABRATA, because the install directory
+ * packaged Electron app launches the backend it sets PUCHU_DATA_DIR to a
+ * writable folder under %APPDATA%\PUCHU, because the install directory
  * (Program Files) is read-only.
  *
  * The Gemini API key is NOT shipped with the app. Each user supplies their own
@@ -52,7 +52,7 @@ export const APP_ROOT: string =
   process.env.NODE_ENV === "production" ? path.join(moduleDir, "..") : moduleDir;
 
 /** Writable per-user data directory. Falls back to cwd in development. */
-export const DATA_DIR: string = process.env.DEBABRATA_DATA_DIR || process.cwd();
+export const DATA_DIR: string = process.env.PUCHU_DATA_DIR || process.cwd();
 
 try {
   fs.mkdirSync(DATA_DIR, { recursive: true });

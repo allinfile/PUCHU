@@ -1,9 +1,9 @@
 /**
- * DEBABRATA Wake Word Detector (V2).
+ * PUCHU Wake Word Detector (V2).
  *
  * Uses the browser-native Web Speech API (webkitSpeechRecognition) for
  * continuous, always-listening keyword detection. Zero dependencies, runs
- * entirely in the DEBABRATA browser tab.
+ * entirely in the PUCHU browser tab.
  *
  * Design goals (per V2 spec):
  *   - Very low CPU: relies on the browser's native speech engine (no FFT loop).
@@ -13,7 +13,7 @@
  *   - Activation sound + state callback on detection.
  *
  * Public API:
- *   const det = new DebabrataWakeWordDetector();
+ *   const det = new PuchuWakeWordDetector();
  *   det.start({ phrase, sensitivity, onTriggered, onState });
  *   det.setPhrase("hey puchu");
  *   det.setSensitivity(60);
@@ -59,7 +59,7 @@ export interface WakeWordOptions {
   onState?: (state: WakeWordState) => void;
 }
 
-export class DebabrataWakeWordDetector {
+export class PuchuWakeWordDetector {
   private recognition: SpeechRecognitionLike | null = null;
   private ctor: SpeechRecognitionCtor | null;
   private phrase = "hey puchu";

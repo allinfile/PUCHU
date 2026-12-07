@@ -233,7 +233,7 @@ export function MemoryDashboard({
                       <textarea
                         value={newText}
                         onChange={(e) => setNewText(e.target.value)}
-                        placeholder="e.g. The user's startup is called Debabrata, a voice AI platform."
+                        placeholder="e.g. The user's startup is called Puchu, a voice AI platform."
                         required
                         className="w-full h-18 text-xs p-3 rounded-lg border border-white/10 bg-black/40 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 resize-none font-sans"
                       />

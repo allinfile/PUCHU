@@ -1,5 +1,5 @@
 /* ===========================================================================
- * DEBABRATA — Electron main process (Phase 1)
+ * PUCHU — Electron main process (Phase 1)
  * ---------------------------------------------------------------------------
  * Responsibilities in this phase:
  *   1. Enforce a single running instance.
@@ -81,24 +81,24 @@ function startBackend() {
   // In development this file won't exist, so the backend falls back to running
   // the agent from source with a local Python interpreter.
   const agentExe = app.isPackaged
-    ? path.join(process.resourcesPath, 'agent', 'debabrata-agent.exe')
-    : path.join(APP_ROOT, 'agent_dist', 'debabrata-agent', 'debabrata-agent.exe');
+    ? path.join(process.resourcesPath, 'agent', 'puchu-agent.exe')
+    : path.join(APP_ROOT, 'agent_dist', 'puchu-agent', 'puchu-agent.exe');
 
   const env = {
     ...process.env,
     NODE_ENV: 'production',
     ELECTRON_RUN_AS_NODE: '1',
-    DEBABRATA_LAUNCHED_BY: 'electron',
-    DEBABRATA_DATA_DIR: dataDir,
-    DEBABRATA_APP_ROOT: APP_ROOT,
+    PUCHU_LAUNCHED_BY: 'electron',
+    PUCHU_DATA_DIR: dataDir,
+    PUCHU_APP_ROOT: APP_ROOT,
   };
   if (fs.existsSync(agentExe)) {
-    env.DEBABRATA_AGENT_EXE = agentExe;
+    env.PUCHU_AGENT_EXE = agentExe;
   }
   // Lets the desktop agent's enableAutoStart register the installed app
   // itself (the portable build runs from a temp dir, so prefer its real file).
   if (app.isPackaged) {
-    env.DEBABRATA_APP_EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    env.PUCHU_APP_EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
   }
 
   serverProcess = spawn(process.execPath, [SERVER_ENTRY], {
@@ -253,7 +253,7 @@ function createMainWindow() {
 // Bootstrap sequence
 // ---------------------------------------------------------------------------
 async function bootstrap() {
-  app.setAppUserModelId('com.debabrata.desktop');
+  app.setAppUserModelId('com.puchu.desktop');
   setupDisplayMediaHandler();
   createSplashWindow();
 

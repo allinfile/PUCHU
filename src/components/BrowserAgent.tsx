@@ -274,7 +274,7 @@ export const BrowserAgent: React.FC<BrowserAgentProps> = ({
         return;
       }
       if (event.data && event.data.type === "NAVIGATE" && typeof event.data.url === "string") {
-        console.log("[Debabrata Browser] Same-origin child iframe navigated to:", event.data.url);
+        console.log("[Puchu Browser] Same-origin child iframe navigated to:", event.data.url);
         navigateToUrl(event.data.url);
       }
     };
@@ -287,7 +287,7 @@ export const BrowserAgent: React.FC<BrowserAgentProps> = ({
     if (!actionTrigger) return;
 
     const { type, args, callback } = actionTrigger;
-    console.log(`[Debabrata Browser Hub] Automated Voice Trigger: ${type}`, args);
+    console.log(`[Puchu Browser Hub] Automated Voice Trigger: ${type}`, args);
 
     const runVoiceAutomation = async () => {
       try {
@@ -652,7 +652,7 @@ export const BrowserAgent: React.FC<BrowserAgentProps> = ({
 
   return (
     <div
-      id="debabrata-playwright-automation-hud"
+      id="puchu-playwright-automation-hud"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-xl animate-fade-in text-left select-none"
     >
       <div className="relative w-full max-w-5xl h-[88vh] flex flex-col rounded-3xl border border-white/10 bg-slate-900/85 shadow-[0_0_90px_rgba(168,85,247,0.4)] overflow-hidden">

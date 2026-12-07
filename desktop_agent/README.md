@@ -1,11 +1,11 @@
-# DEBABRATA Desktop Control Agent
+# PUCHU Desktop Control Agent
 
-A local Python FastAPI service that gives DEBABRATA **JARVIS-style desktop control** —
+A local Python FastAPI service that gives PUCHU **JARVIS-style desktop control** —
 open apps, manage files, control volume, take screenshots, OCR the screen, automate a
 real Chromium browser, run code, read system stats, and more.
 
-> **This agent does NOT modify DEBABRATA's UI, personality, or chat system.** It is a pure
-> backend tool layer that DEBABRATA's existing Node bridge (`server.ts`) calls over HTTP.
+> **This agent does NOT modify PUCHU's UI, personality, or chat system.** It is a pure
+> backend tool layer that PUCHU's existing Node bridge (`server.ts`) calls over HTTP.
 
 ---
 
@@ -24,7 +24,7 @@ real Chromium browser, run code, read system stats, and more.
 
 ```bash
 # 1. Navigate to the project root
-cd path\to\debabrata-ai-assistant
+cd path\to\puchu-ai-assistant
 
 # 2. Install Python dependencies (use your interpreter's full path instead of
 #    "python" if the PATH shim is broken — see Prerequisites above)
@@ -50,13 +50,13 @@ python -m desktop_agent.main
 python -m uvicorn desktop_agent.main:app --host 127.0.0.1 --port 8765
 ```
 
-The agent binds to `127.0.0.1:8765`. Then start DEBABRATA normally with `npm run dev`.
+The agent binds to `127.0.0.1:8765`. Then start PUCHU normally with `npm run dev`.
 
 ---
 
-## Building the standalone executable (debabrata-agent.exe)
+## Building the standalone executable (puchu-agent.exe)
 
-DEBABRATA's Electron app (`electron/main.cjs`) can launch a frozen, PyInstaller-built
+PUCHU's Electron app (`electron/main.cjs`) can launch a frozen, PyInstaller-built
 copy of this agent so end users don't need Python installed at all. Building it is a
 **separate, manual step** from everything above — it is not required for `npm run dev`.
 
@@ -69,7 +69,7 @@ build_agent.bat
 This installs `desktop_agent/requirements.txt` and `pyinstaller` into the same Python
 interpreter, then runs PyInstaller with the exact output path (`agent_dist/`) that
 `electron/main.cjs` and `electron-builder.yml` both expect. The result lands at
-`agent_dist/debabrata-agent/debabrata-agent.exe`.
+`agent_dist/puchu-agent/puchu-agent.exe`.
 
 **Do not run `pyinstaller desktop_agent.spec` by hand unless you know what you're
 doing** — the two most common ways that goes wrong:
@@ -167,7 +167,7 @@ On error:
 | Tool | Description |
 |---|---|
 | `takeScreenshot` | Capture the full screen |
-| `saveScreenshot` | Save screenshot to Pictures/DebabrataScreenshots |
+| `saveScreenshot` | Save screenshot to Pictures/PuchuScreenshots |
 | `analyzeScreenshot` | Screenshot + OCR to extract visible text |
 | `readScreen` | Read the active window's title + visible text via OCR |
 
@@ -203,7 +203,7 @@ On error:
 
 ## Safety
 
-- **Power actions** (shutdown, restart, sleep, lock) require a **two-step confirmation token**: DEBABRATA must first call `requestPowerAction` (which issues a single-use, 60-second token), ask the user out loud to confirm, then call `executePowerAction` with the token. Without a valid token, the action is refused.
+- **Power actions** (shutdown, restart, sleep, lock) require a **two-step confirmation token**: PUCHU must first call `requestPowerAction` (which issues a single-use, 60-second token), ask the user out loud to confirm, then call `executePowerAction` with the token. Without a valid token, the action is refused.
 - **File deletions** go to the Recycle Bin by default (`send2trash`).
 - **File operations** are scoped to safe folders (Desktop, Documents, Downloads, Pictures, Music, Videos, home, project root). Paths outside these roots are rejected.
 - **Python script execution** has a configurable timeout (default 30s).
@@ -213,7 +213,7 @@ On error:
 ## Architecture
 
 ```
-DEBABRATA voice chat (existing, untouched)
+PUCHU voice chat (existing, untouched)
         ↓
 Gemini Live API (existing)
         ↓

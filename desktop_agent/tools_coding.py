@@ -73,7 +73,7 @@ def _detect_python() -> str:
     if exe and Path(exe).exists() and not getattr(sys, "frozen", False):
         return exe
     candidates = [
-        os.environ.get("DEBABRATA_PYTHON", ""),
+        os.environ.get("PUCHU_PYTHON", ""),
         r"C:\Users\MSI\AppData\Local\Programs\Python\Python311\python.exe",
         r"C:\Python311\python.exe",
         "python",

@@ -90,7 +90,7 @@ def _ensure_safe(p: Path, allow_anywhere: bool = False, allow_root: bool = True)
         if real.startswith(root_real.rstrip(os.sep) + os.sep):
             return
     raise ToolError(
-        f"Path '{p}' is outside DEBABRATA's safe folders (Desktop, Documents, "
+        f"Path '{p}' is outside PUCHU's safe folders (Desktop, Documents, "
         f"Downloads, Pictures, Music, Videos, home, and the project folder). "
         f"Pass allow_anywhere=true only if you really mean it."
     )

@@ -1,5 +1,5 @@
 /**
- * Audio handling utility for Debabrata Live API Voice stream.
+ * Audio handling utility for Puchu Live API Voice stream.
  * Handles:
  * - 16kHz layout sampling for microphone stream.
  * - Raw Little Endian Int16 PCM translation.
@@ -59,7 +59,7 @@ function base64ToUint8Array(base64: string): Uint8Array {
   return bytes;
 }
 
-export class DebabrataAudioSession {
+export class PuchuAudioSession {
   private ws: WebSocket | null = null;
   
   // Audios contexts (separate to match exact required sample rates)
@@ -153,7 +153,7 @@ export class DebabrataAudioSession {
       const isCurrent = () => this.ws === socket;
 
       socket.onopen = async () => {
-        console.log("[Debabrata] Connected to server side WS bridge");
+        console.log("[Puchu] Connected to server side WS bridge");
         try {
           // Guard against early user disconnect during connection setup
           if (!this.isActivated || !isCurrent()) return;
@@ -198,7 +198,7 @@ export class DebabrataAudioSession {
               });
             } catch (deviceErr) {
               // The saved microphone may have been unplugged — fall back to default.
-              console.warn("[Debabrata] Selected microphone unavailable, using default:", deviceErr);
+              console.warn("[Puchu] Selected microphone unavailable, using default:", deviceErr);
               stream = await navigator.mediaDevices.getUserMedia({ audio: baseConstraints });
             }
           } else {
@@ -269,7 +269,7 @@ export class DebabrataAudioSession {
 
           // Handle server-side states
           if (data.type === "status") {
-            console.log("[Debabrata WS Status]:", data.status);
+            console.log("[Puchu WS Status]:", data.status);
             if (data.status === "connecting_gemini") {
               // Wait for Gemini Live connection
             } else if (data.status === "connected") {
@@ -286,14 +286,14 @@ export class DebabrataAudioSession {
             this.playAudioPCMChunk(data.audio);
           }
 
-          // Handle interruption signal (e.g. user talked over Debabrata)
+          // Handle interruption signal (e.g. user talked over Puchu)
           if (data.type === "interrupted") {
             this.handleInterruption();
           }
 
           // Turn complete
           if (data.type === "turnComplete") {
-            // Once Debabrata completes speaking, change visual state back to listening
+            // Once Puchu completes speaking, change visual state back to listening
             setTimeout(() => {
               if (this.activeSources.length === 0 && this.currentState === "speaking") {
                 this.setState("listening");

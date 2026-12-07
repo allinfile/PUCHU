@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { DebabrataAudioSession, LiveState } from "../lib/audio";
+import { PuchuAudioSession, LiveState } from "../lib/audio";
 import { Sparkles } from "lucide-react";
 
-export type DebabrataEmotion = 
+export type PuchuEmotion = 
   | "idle" 
   | "happy" 
   | "excited" 
@@ -15,15 +15,15 @@ export type DebabrataEmotion =
   | "embarrassed" 
   | "playful";
 
-interface DebabrataCoreVisualizerProps {
-  session: DebabrataAudioSession | null;
+interface PuchuCoreVisualizerProps {
+  session: PuchuAudioSession | null;
   state: LiveState;
   themeColor: string; // Violet, crimson, emerald, celestial, gold, rose, charcoal
-  activeEmotion?: DebabrataEmotion;
+  activeEmotion?: PuchuEmotion;
   characterState: "idle" | "thinking" | "talking";
 }
 
-export const DebabrataCoreVisualizer: React.FC<DebabrataCoreVisualizerProps> = ({
+export const PuchuCoreVisualizer: React.FC<PuchuCoreVisualizerProps> = ({
   session,
   state,
   themeColor,
@@ -40,7 +40,7 @@ export const DebabrataCoreVisualizer: React.FC<DebabrataCoreVisualizerProps> = (
   const [hasError, setHasError] = useState<boolean>(false);
 
   const handleVideoError = (videoName: string) => {
-    console.warn(`[Debabrata Web Video] Failed to load video source for: ${videoName}`);
+    console.warn(`[Puchu Web Video] Failed to load video source for: ${videoName}`);
     setHasError(true);
   };
 
@@ -301,7 +301,7 @@ export const DebabrataCoreVisualizer: React.FC<DebabrataCoreVisualizerProps> = (
 
       {/* 2. Character Videos state crossfade manager (Z-index 10) */}
       <div 
-        id="debabrata-animated-presence"
+        id="puchu-animated-presence"
         className="absolute z-10 w-full h-full flex items-center justify-center pointer-events-auto transition-all duration-700"
       >
         <div className="relative w-full max-w-4xl aspect-[16/9] flex items-center justify-center scale-[0.95] sm:scale-110 select-none pointer-events-none md:max-h-[72vh] max-h-[62vh]">
@@ -383,7 +383,7 @@ export const DebabrataCoreVisualizer: React.FC<DebabrataCoreVisualizerProps> = (
 
       {/* 3. Foreground Hover-Responsive Canvas for glowing particles (Holographic Overlay Z-index 20) */}
       <canvas
-        id="debabrata-hologram-living-canvas"
+        id="puchu-hologram-living-canvas"
         ref={canvasRef}
         className="absolute inset-0 w-full h-full pointer-events-none z-20"
       />

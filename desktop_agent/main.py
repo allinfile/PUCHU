@@ -1,8 +1,8 @@
 """
-DEBABRATA Desktop Control Agent — FastAPI entrypoint.
+PUCHU Desktop Control Agent — FastAPI entrypoint.
 
 Single dispatch endpoint POST /execute { tool, args } -> { result } | { error }.
-DEBABRATA's Node bridge (server.ts) calls this over HTTP on 127.0.0.1:8765.
+PUCHU's Node bridge (server.ts) calls this over HTTP on 127.0.0.1:8765.
 
 Run:
     uvicorn desktop_agent.main:app --host 127.0.0.1 --port 8765
@@ -31,7 +31,7 @@ logging.basicConfig(
     format="[%(asctime)s] [%(levelname)s] %(message)s",
     datefmt="%H:%M:%S",
 )
-log = logging.getLogger("debabrata.desktop")
+log = logging.getLogger("puchu.desktop")
 
 
 # Load all tool modules so their handlers register before the app starts.
@@ -41,7 +41,7 @@ log.info("Loaded %d desktop tools: %s", len(TOOLS), ", ".join(sorted(TOOLS)))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info("DEBABRATA Desktop Control Agent v%s starting up.", __version__)
+    log.info("PUCHU Desktop Control Agent v%s starting up.", __version__)
     yield
     # Clean shutdown of the Playwright browser if it was started.
     try:
@@ -50,13 +50,13 @@ async def lifespan(app: FastAPI):
         shutdown_browser()
     except Exception as e:  # noqa: BLE001
         log.warning("Browser shutdown error: %s", e)
-    log.info("DEBABRATA Desktop Control Agent stopped.")
+    log.info("PUCHU Desktop Control Agent stopped.")
 
 
 app = FastAPI(
-    title="DEBABRATA Desktop Control Agent",
+    title="PUCHU Desktop Control Agent",
     version=__version__,
-    description="JARVIS-style desktop automation backend for DEBABRATA.",
+    description="JARVIS-style desktop automation backend for PUCHU.",
     lifespan=lifespan,
 )
 
@@ -99,7 +99,7 @@ class ExecuteResponse(BaseModel):
 def health() -> Dict[str, Any]:
     return {
         "status": "ok",
-        "name": "DEBABRATA Desktop Control Agent",
+        "name": "PUCHU Desktop Control Agent",
         "version": __version__,
         "tools": sorted(TOOLS.keys()),
         "tool_count": len(TOOLS),
@@ -165,8 +165,8 @@ def main() -> None:
     """Allow `python -m desktop_agent.main` to launch uvicorn."""
     import uvicorn
 
-    host = os.environ.get("DEBABRATA_AGENT_HOST", "127.0.0.1")
-    port = int(os.environ.get("DEBABRATA_AGENT_PORT", "8765"))
+    host = os.environ.get("PUCHU_AGENT_HOST", "127.0.0.1")
+    port = int(os.environ.get("PUCHU_AGENT_PORT", "8765"))
     log.info("Launching uvicorn on %s:%d", host, port)
     uvicorn.run(
         "desktop_agent.main:app",

@@ -1,11 +1,11 @@
 @echo off
 chcp 65001 >nul
-title DEBABRATA Launcher
+title PUCHU Launcher
 color 0B
 
 REM Prefer python.exe on PATH; the hardcoded path is only a last resort for
 REM machines where the PATH shim is broken (same pattern as
-REM start-debabrata-silent.bat).
+REM start-puchu-silent.bat).
 where python >nul 2>&1
 if errorlevel 1 (
     set "PYTHON_EXE=C:\Users\MSI\AppData\Local\Programs\Python\Python311\python.exe"
@@ -19,7 +19,7 @@ if errorlevel 1 (
 set "PROJECT_DIR=%~dp0"
 
 echo ============================================================
-echo                 DEBABRATA ALL-IN-ONE LAUNCHER
+echo                 PUCHU ALL-IN-ONE LAUNCHER
 echo ============================================================
 echo.
 
@@ -37,7 +37,7 @@ echo     Done.
 echo.
 
 echo [2/4] Starting Desktop Control Agent ^(Python, port 8765^)...
-start "DEBABRATA Desktop Agent" /MIN cmd /k "cd /d "%PROJECT_DIR%" && "%PYTHON_EXE%" -m uvicorn desktop_agent.main:app --host 127.0.0.1 --port 8765"
+start "PUCHU Desktop Agent" /MIN cmd /k "cd /d "%PROJECT_DIR%" && "%PYTHON_EXE%" -m uvicorn desktop_agent.main:app --host 127.0.0.1 --port 8765"
 echo     Launching in background window...
 echo.
 
@@ -56,17 +56,17 @@ for /l %%i in (1,1,15) do (
 :agent_ready
 if "%READY%"=="0" (
     echo     [WARNING] Desktop Agent did not respond in time.
-    echo     DEBABRATA will still run, but desktop control may be unavailable.
+    echo     PUCHU will still run, but desktop control may be unavailable.
 )
 echo.
 
-echo [4/4] Starting DEBABRATA Server ^(Node, port 3000^)...
+echo [4/4] Starting PUCHU Server ^(Node, port 3000^)...
 echo ============================================================
 echo   Desktop Agent : http://127.0.0.1:8765
-echo   DEBABRATA UI      : http://localhost:3000
+echo   PUCHU UI      : http://localhost:3000
 echo ============================================================
 echo.
-echo   Close this window to stop DEBABRATA.
+echo   Close this window to stop PUCHU.
 echo   ^(Desktop Agent runs in its own minimized window.\)
 echo.
 
@@ -74,7 +74,7 @@ cd /d "%PROJECT_DIR%"
 npm run dev
 
 echo.
-echo DEBABRATA has stopped. Cleaning up Desktop Agent...
+echo PUCHU has stopped. Cleaning up Desktop Agent...
 for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8765" ^| findstr "LISTENING"') do (
     taskkill /PID %%a /F >nul 2>&1
 )

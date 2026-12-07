@@ -1,17 +1,17 @@
 """
-DEBABRATA Desktop Control Agent — frozen entrypoint.
+PUCHU Desktop Control Agent — frozen entrypoint.
 
-This is the script PyInstaller freezes into `debabrata-agent.exe`. It runs the
+This is the script PyInstaller freezes into `puchu-agent.exe`. It runs the
 FastAPI agent with uvicorn using the app *object* (not an import string), which
 is the reliable way to launch inside a PyInstaller bundle. Logs are written to
 the per-user data directory so failures are never silent, even with no console.
 
-Run (frozen):   debabrata-agent.exe
+Run (frozen):   puchu-agent.exe
 Run (dev):      python run_agent.py
 Environment:
-    DEBABRATA_AGENT_HOST   default 127.0.0.1
-    DEBABRATA_AGENT_PORT   default 8765
-    DEBABRATA_DATA_DIR     where logs/ is written (default: cwd)
+    PUCHU_AGENT_HOST   default 127.0.0.1
+    PUCHU_AGENT_PORT   default 8765
+    PUCHU_DATA_DIR     where logs/ is written (default: cwd)
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 
 
 def _resolve_data_dir() -> Path:
-    data = os.environ.get("DEBABRATA_DATA_DIR") or os.getcwd()
+    data = os.environ.get("PUCHU_DATA_DIR") or os.getcwd()
     logs = Path(data) / "logs"
     try:
         logs.mkdir(parents=True, exist_ok=True)
@@ -53,12 +53,12 @@ def _configure_logging(data_dir: Path) -> None:
 def main() -> None:
     data_dir = _resolve_data_dir()
     _configure_logging(data_dir)
-    log = logging.getLogger("debabrata.agent.boot")
+    log = logging.getLogger("puchu.agent.boot")
 
-    host = os.environ.get("DEBABRATA_AGENT_HOST", "127.0.0.1")
-    port = int(os.environ.get("DEBABRATA_AGENT_PORT", "8765"))
+    host = os.environ.get("PUCHU_AGENT_HOST", "127.0.0.1")
+    port = int(os.environ.get("PUCHU_AGENT_PORT", "8765"))
     frozen = getattr(sys, "frozen", False)
-    log.info("Starting DEBABRATA agent (frozen=%s) on %s:%d", frozen, host, port)
+    log.info("Starting PUCHU agent (frozen=%s) on %s:%d", frozen, host, port)
 
     try:
         from desktop_agent.main import app

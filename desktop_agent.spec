@@ -1,8 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-PyInstaller spec for the DEBABRATA Desktop Control Agent.
+PyInstaller spec for the PUCHU Desktop Control Agent.
 
-Produces a self-contained onedir bundle (debabrata-agent/debabrata-agent.exe) with an
+Produces a self-contained onedir bundle (puchu-agent/puchu-agent.exe) with an
 embedded Python runtime — the target machine needs no Python installed.
 
 Notes:
@@ -157,7 +157,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="debabrata-agent",
+    name="puchu-agent",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -177,5 +177,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="debabrata-agent",
+    name="puchu-agent",
 )

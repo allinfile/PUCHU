@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  DebabrataSettings,
+  PuchuSettings,
   DEFAULT_SETTINGS,
   loadSettings,
   saveSettings,
@@ -23,9 +23,9 @@ interface SettingsPanelProps {
   isOpen: boolean;
   onClose: () => void;
   /** Current settings (owned by App so wake-word state stays in sync). */
-  settings: DebabrataSettings;
+  settings: PuchuSettings;
   /** Persist a settings patch (also notifies App of changes). */
-  onChange: (patch: Partial<DebabrataSettings>) => void;
+  onChange: (patch: Partial<PuchuSettings>) => void;
   themeColor: string;
 }
 
@@ -97,7 +97,7 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
     if (!isOpen) return;
     const probe = async () => {
       // Always go through the backend proxy: the agent only accepts
-      // requests from the local DEBABRATA backend, not directly from pages.
+      // requests from the local PUCHU backend, not directly from pages.
       try {
         const res = await fetch("/api/agent-health", { cache: "no-store" });
         if (res.ok) {

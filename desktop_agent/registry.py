@@ -145,6 +145,15 @@ DESKTOP_TOOL_NAMES = [
     "enableAutoStart",
     "disableAutoStart",
     "getAutoStartStatus",
+    # reminders & timers
+    "setReminder",
+    "listReminders",
+    "cancelReminder",
+    # media playback (system media keys)
+    "mediaPlayPause",
+    "mediaNext",
+    "mediaPrevious",
+    "mediaStop",
 ]
 
 
@@ -166,6 +175,8 @@ _MODULE_NAMES = [
     "tools_coding",
     "tools_system",
     "tools_startup",
+    "tools_reminders",
+    "tools_media",
 ]
 
 

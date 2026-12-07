@@ -92,6 +92,10 @@ const DESKTOP_TOOLS: ReadonlySet<string> = new Set([
   "brightnessUp", "brightnessDown", "setBrightness",
   // Windows auto-start management (V2)
   "enableAutoStart", "disableAutoStart", "getAutoStartStatus",
+  // reminders & timers
+  "setReminder", "listReminders", "cancelReminder",
+  // media playback (system media keys)
+  "mediaPlayPause", "mediaNext", "mediaPrevious", "mediaStop",
 ]);
 
 /**
@@ -1024,6 +1028,8 @@ async function startServer() {
         "   - FILE MANAGEMENT: Use 'createFile', 'readFile', 'renameFile', 'deleteFile' (safe Recycle Bin by default), 'moveFile', 'openFolder' (desktop/documents/downloads), 'listFiles', 'searchFiles'. Example: 'Create notes.txt on Desktop' -> createFile(path='Desktop/notes.txt'). 'Find my Python files' -> searchFiles(extension='py').\n" +
         "   - PC CONTROL: Use 'volumeUp', 'volumeDown', 'setVolume', 'muteToggle' for audio. For DANGEROUS actions (shutdown/restart/sleep/lock) you MUST use the two-step flow: first call 'requestPowerAction' to get a confirmation token, then ASK THE USER OUT LOUD to confirm (e.g. 'Are you sure you want me to shut down your PC?'). Only if they say yes, call 'executePowerAction' with the token. Never run a power action without explicit verbal confirmation.\n" +
         "   - WINDOW MANAGEMENT: Use 'getActiveWindow' to answer 'what am I looking at / what do you have open' (always this, never a guess from the screen-share video). Use 'listOpenWindows' for 'what all is open'. Use 'minimizeWindow', 'maximizeWindow', 'closeWindow', 'switchApplication' to control the active or named window.\n" +
+        "   - REMINDERS: Use 'setReminder' for 'remind me in 10 minutes' (minutes/seconds) or 'at 6pm' (convert to 24-hour HH:MM). Use 'listReminders' and 'cancelReminder' to manage them.\n" +
+        "   - MEDIA: Use 'mediaPlayPause', 'mediaNext', 'mediaPrevious', 'mediaStop' for music/video playback control.\n" +
         "   - CLIPBOARD: Use 'copySelected' (sends Ctrl+C, reads clipboard), 'pasteClipboard' (writes + Ctrl+V), 'getClipboard', 'clearClipboard'.\n" +
         "   - SCREENSHOT & SCREEN READING: Use 'takeScreenshot', 'saveScreenshot', 'analyzeScreenshot' (OCR of the screen), 'readScreen' (OCR of the active window + its title). Use these to answer 'What error is showing on my screen?' or 'Read the visible text'.\n" +
         "   - DESKTOP BROWSER AUTOMATION (Playwright): Use the 'desktopBrowser*' tools to drive a REAL Chromium browser you own — open/navigate/search/click/type/fill forms/back/forward/scroll/open tab/close tab. This is separate from your holographic projector. Example: 'Fill in the login form on example.com' -> desktopBrowserOpen(url='example.com') then desktopBrowserFillForm(fields={...}). For 'play a song/video', see the desktopBrowserSearch + open_first_result pattern in point 8.\n" +
@@ -1237,6 +1243,46 @@ async function startServer() {
                   name: "closeApplication",
                   description: "Close a running desktop application by name.",
                   parameters: { type: Type.OBJECT, properties: { name: { type: Type.STRING, description: "Application name." }, force: { type: Type.BOOLEAN, description: "Force close (default false)." } }, required: ["name"] }
+                },
+                {
+                  name: "setReminder",
+                  description: "Set a reminder/timer that pops up a notification when due. Use 'minutes' or 'seconds' for a relative timer, or 'at' (24-hour HH:MM, local time) for a clock time.",
+                  parameters: { type: Type.OBJECT, properties: {
+                    message: { type: Type.STRING, description: "What to remind the user about." },
+                    minutes: { type: Type.NUMBER, description: "Minutes from now." },
+                    seconds: { type: Type.NUMBER, description: "Seconds from now." },
+                    at: { type: Type.STRING, description: "Clock time in 24-hour HH:MM, e.g. '14:30'." }
+                  }, required: ["message"] }
+                },
+                {
+                  name: "listReminders",
+                  description: "List all pending reminders and timers.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "cancelReminder",
+                  description: "Cancel a pending reminder by its id.",
+                  parameters: { type: Type.OBJECT, properties: { id: { type: Type.NUMBER, description: "Reminder id from setReminder or listReminders." } }, required: ["id"] }
+                },
+                {
+                  name: "mediaPlayPause",
+                  description: "Toggle play/pause on the currently playing media (Spotify, YouTube, VLC, etc.).",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "mediaNext",
+                  description: "Skip to the next track or video.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "mediaPrevious",
+                  description: "Go back to the previous track or video.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "mediaStop",
+                  description: "Stop the currently playing media.",
+                  parameters: { type: Type.OBJECT, properties: {} }
                 },
                 {
                   name: "openWebsite",

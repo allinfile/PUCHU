@@ -96,6 +96,12 @@ const DESKTOP_TOOLS: ReadonlySet<string> = new Set([
   "setReminder", "listReminders", "cancelReminder",
   // media playback (system media keys)
   "mediaPlayPause", "mediaNext", "mediaPrevious", "mediaStop",
+  // notes & to-dos
+  "addNote", "listNotes", "completeNote", "deleteNote",
+  // routines
+  "saveRoutine", "runRoutine", "listRoutines", "deleteRoutine",
+  // live info
+  "getWeather", "getCurrency", "getNews",
 ]);
 
 /**
@@ -1029,6 +1035,9 @@ async function startServer() {
         "   - PC CONTROL: Use 'volumeUp', 'volumeDown', 'setVolume', 'muteToggle' for audio. For DANGEROUS actions (shutdown/restart/sleep/lock) you MUST use the two-step flow: first call 'requestPowerAction' to get a confirmation token, then ASK THE USER OUT LOUD to confirm (e.g. 'Are you sure you want me to shut down your PC?'). Only if they say yes, call 'executePowerAction' with the token. Never run a power action without explicit verbal confirmation.\n" +
         "   - WINDOW MANAGEMENT: Use 'getActiveWindow' to answer 'what am I looking at / what do you have open' (always this, never a guess from the screen-share video). Use 'listOpenWindows' for 'what all is open'. Use 'minimizeWindow', 'maximizeWindow', 'closeWindow', 'switchApplication' to control the active or named window.\n" +
         "   - REMINDERS: Use 'setReminder' for 'remind me in 10 minutes' (minutes/seconds) or 'at 6pm' (convert to 24-hour HH:MM). Use 'listReminders' and 'cancelReminder' to manage them.\n" +
+        "   - NOTES: Use 'addNote' (todo=true for tasks), 'listNotes', 'completeNote', 'deleteNote'.\n" +
+        "   - ROUTINES: Use 'saveRoutine' when the user defines a named sequence (e.g. 'morning mode'), 'runRoutine' to run it, 'listRoutines', 'deleteRoutine'.\n" +
+        "   - LIVE INFO: Use 'getWeather', 'getCurrency', 'getNews' for current weather, exchange rates and headlines.\n" +
         "   - MEDIA: Use 'mediaPlayPause', 'mediaNext', 'mediaPrevious', 'mediaStop' for music/video playback control.\n" +
         "   - CLIPBOARD: Use 'copySelected' (sends Ctrl+C, reads clipboard), 'pasteClipboard' (writes + Ctrl+V), 'getClipboard', 'clearClipboard'.\n" +
         "   - SCREENSHOT & SCREEN READING: Use 'takeScreenshot', 'saveScreenshot', 'analyzeScreenshot' (OCR of the screen), 'readScreen' (OCR of the active window + its title). Use these to answer 'What error is showing on my screen?' or 'Read the visible text'.\n" +
@@ -1066,6 +1075,7 @@ async function startServer() {
           outputAudioTranscription: {},
           speechConfig: {
             voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } },
+            ...(process.env.PUCHU_VOICE_LANGUAGE ? { languageCode: process.env.PUCHU_VOICE_LANGUAGE } : {}),
           },
           systemInstruction: finalInstructions,
           tools: [
@@ -1283,6 +1293,71 @@ async function startServer() {
                   name: "mediaStop",
                   description: "Stop the currently playing media.",
                   parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "addNote",
+                  description: "Save a note, or a to-do item when todo=true.",
+                  parameters: { type: Type.OBJECT, properties: { text: { type: Type.STRING, description: "Note text." }, todo: { type: Type.BOOLEAN, description: "True to save as a to-do." } }, required: ["text"] }
+                },
+                {
+                  name: "listNotes",
+                  description: "List saved notes and to-dos. Set open_todos_only=true for unfinished to-dos.",
+                  parameters: { type: Type.OBJECT, properties: { open_todos_only: { type: Type.BOOLEAN, description: "Only unfinished to-dos." } } }
+                },
+                {
+                  name: "completeNote",
+                  description: "Mark a to-do as done by id.",
+                  parameters: { type: Type.OBJECT, properties: { id: { type: Type.NUMBER, description: "Note id." } }, required: ["id"] }
+                },
+                {
+                  name: "deleteNote",
+                  description: "Delete a note or to-do by id.",
+                  parameters: { type: Type.OBJECT, properties: { id: { type: Type.NUMBER, description: "Note id." } }, required: ["id"] }
+                },
+                {
+                  name: "saveRoutine",
+                  description: "Save a named routine: an ordered list of tool calls, e.g. 'morning' = open websites and set volume. Steps cannot include power actions, permanent delete, or Python scripts.",
+                  parameters: { type: Type.OBJECT, properties: {
+                    name: { type: Type.STRING, description: "Routine name, e.g. 'morning'." },
+                    steps: { type: Type.ARRAY, description: "Ordered steps.", items: { type: Type.OBJECT, properties: {
+                      tool: { type: Type.STRING, description: "Tool name, e.g. 'openWebsite'." },
+                      args: { type: Type.OBJECT, description: "Arguments for that tool." }
+                    }, required: ["tool"] } }
+                  }, required: ["name", "steps"] }
+                },
+                {
+                  name: "runRoutine",
+                  description: "Run a saved routine by name.",
+                  parameters: { type: Type.OBJECT, properties: { name: { type: Type.STRING, description: "Routine name." } }, required: ["name"] }
+                },
+                {
+                  name: "listRoutines",
+                  description: "List saved routines.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "deleteRoutine",
+                  description: "Delete a saved routine by name.",
+                  parameters: { type: Type.OBJECT, properties: { name: { type: Type.STRING, description: "Routine name." } }, required: ["name"] }
+                },
+                {
+                  name: "getWeather",
+                  description: "Get the current weather for a city.",
+                  parameters: { type: Type.OBJECT, properties: { city: { type: Type.STRING, description: "City name." } }, required: ["city"] }
+                },
+                {
+                  name: "getCurrency",
+                  description: "Convert an amount from one currency to another using current rates.",
+                  parameters: { type: Type.OBJECT, properties: {
+                    amount: { type: Type.NUMBER, description: "Amount to convert." },
+                    from: { type: Type.STRING, description: "3-letter source code, e.g. USD." },
+                    to: { type: Type.STRING, description: "3-letter target code, e.g. BDT." }
+                  }, required: ["from", "to"] }
+                },
+                {
+                  name: "getNews",
+                  description: "Get top news headlines for a topic.",
+                  parameters: { type: Type.OBJECT, properties: { topic: { type: Type.STRING, description: "Topic, e.g. 'technology'." }, count: { type: Type.NUMBER, description: "How many headlines (1-10)." } } }
                 },
                 {
                   name: "openWebsite",

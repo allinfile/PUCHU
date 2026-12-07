@@ -154,6 +154,20 @@ DESKTOP_TOOL_NAMES = [
     "mediaNext",
     "mediaPrevious",
     "mediaStop",
+    # notes & to-dos
+    "addNote",
+    "listNotes",
+    "completeNote",
+    "deleteNote",
+    # routines (named tool sequences)
+    "saveRoutine",
+    "runRoutine",
+    "listRoutines",
+    "deleteRoutine",
+    # live info (weather, currency, news)
+    "getWeather",
+    "getCurrency",
+    "getNews",
 ]
 
 
@@ -177,6 +191,9 @@ _MODULE_NAMES = [
     "tools_startup",
     "tools_reminders",
     "tools_media",
+    "tools_notes",
+    "tools_routines",
+    "tools_info",
 ]
 
 

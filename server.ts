@@ -1326,8 +1326,8 @@ async function startServer() {
                 },
                 {
                   name: "deleteFile",
-                  description: "Delete a file. Sends to Recycle Bin by default (safe). Use permanent=true for hard delete.",
-                  parameters: { type: Type.OBJECT, properties: { path: { type: Type.STRING, description: "File path." }, permanent: { type: Type.BOOLEAN, description: "Permanently delete (default false)." } }, required: ["path"] }
+                  description: "Delete a file. Sends to Recycle Bin by default (safe). permanent=true is a hard delete and uses a two-step confirmation: first call with permanent=true and no token, then ASK THE USER OUT LOUD to confirm, and only if they say yes call again with the execute_token returned.",
+                  parameters: { type: Type.OBJECT, properties: { path: { type: Type.STRING, description: "File path." }, permanent: { type: Type.BOOLEAN, description: "Permanently delete (default false)." }, execute_token: { type: Type.STRING, description: "Confirmation token returned by the first permanent=true call." } }, required: ["path"] }
                 },
                 {
                   name: "moveFile",

@@ -26,6 +26,7 @@ ACTION_LABEL = {
     "restart": "restart the computer",
     "sleep": "put the computer to sleep",
     "lock": "lock the computer",
+    "permanentDelete": "permanently delete this file or folder (it will NOT go to the Recycle Bin)",
 }
 
 TOKEN_TTL_SECONDS = 60.0
@@ -73,25 +74,38 @@ def request_power_action(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def consume_token(action: str, token: str | None) -> None:
+def mint_token(action: str, target: str | None = None) -> str:
+    """Create a single-use token bound to an action (and optionally one target)."""
+    _purge_expired()
+    token = secrets.token_urlsafe(6)
+    STATE.confirmations[token] = {
+        "action": action,
+        "target": target,
+        "expires": time.time() + TOKEN_TTL_SECONDS,
+    }
+    return token
+
+
+def consume_token(action: str, token: str | None, target: str | None = None) -> None:
     """Validate & consume a confirmation token for the given action.
 
-    Raises ToolError if missing/expired/mismatched. Called by tools_pc.
+    If `target` is given, the token must have been minted for that same target.
+    Raises ToolError if missing/expired/mismatched. Called by tools_pc and tools_files.
     """
     _purge_expired()
+    label = ACTION_LABEL.get(action, action)
     if not token:
         raise ToolError(
-            f"No confirmation token supplied for {ACTION_LABEL.get(action, action)}. "
-            "Call requestPowerAction first and ask the user to confirm."
+            f"No confirmation token supplied for {label}. "
+            "Ask the user to confirm first, then retry with the token."
         )
     entry = STATE.confirmations.get(token)
     if entry is None:
         raise ToolError(
-            f"Confirmation token is invalid or expired for "
-            f"{ACTION_LABEL.get(action, action)}. Ask the user again and restart "
-            f"the request."
+            f"Confirmation token is invalid or expired for {label}. "
+            "Ask the user again and restart the request."
         )
-    if entry["action"] != action:
+    if entry["action"] != action or (target is not None and entry.get("target") != target):
         raise ToolError(
             "Confirmation token does not match the requested action. "
             "Re-request confirmation for the correct action."
@@ -103,6 +117,8 @@ def consume_token(action: str, token: str | None) -> None:
 __all__ = [
     "DANGEROUS_ACTIONS",
     "ACTION_LABEL",
+    "TOKEN_TTL_SECONDS",
     "request_power_action",
+    "mint_token",
     "consume_token",
 ]

@@ -152,6 +152,25 @@ def delete_file(args: Dict[str, Any]) -> Dict[str, Any]:
     _ensure_safe(p, allow_root=False)
 
     if permanent:
+        # Permanent delete is irreversible: require a token minted for this exact path.
+        from .tools_confirmation import ACTION_LABEL, mint_token, consume_token, TOKEN_TTL_SECONDS
+
+        token = args.get("execute_token")
+        if not token:
+            new_token = mint_token("permanentDelete", target=str(p))
+            return {
+                "requires_confirmation": True,
+                "token": new_token,
+                "expires_in_seconds": int(TOKEN_TTL_SECONDS),
+                "result": (
+                    f"Confirmation required: {ACTION_LABEL['permanentDelete']}. Target: {p}. "
+                    f"Ask the user out loud to confirm, then call deleteFile with path='{p}', "
+                    f"permanent=true and execute_token='{new_token}'. "
+                    f"Token expires in {int(TOKEN_TTL_SECONDS)} seconds."
+                ),
+            }
+        consume_token("permanentDelete", token, target=str(p))
+
         if p.is_dir():
             import shutil
 

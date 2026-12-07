@@ -16,7 +16,7 @@
 
 'use strict';
 
-const { app, BrowserWindow, Menu, shell, dialog, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, globalShortcut, shell, dialog, session, desktopCapturer } = require('electron');
 const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
@@ -42,6 +42,10 @@ let mainWindow = null;
 /** @type {BrowserWindow | null} */
 let splashWindow = null;
 let isQuitting = false;
+/** @type {Tray | null} */
+let tray = null;
+/** Global shortcut that brings PUCHU to the front from anywhere. */
+const SUMMON_SHORTCUT = 'CommandOrControl+Shift+P';
 
 // ---------------------------------------------------------------------------
 // Single-instance guard — second launches focus the existing window instead of
@@ -246,7 +250,59 @@ function createMainWindow() {
 
   mainWindow.on('closed', () => (mainWindow = null));
 
+  // Close-to-tray: the X button hides the window; PUCHU keeps running in the
+  // tray (and keeps listening). Real quit happens via the tray menu.
+  mainWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow?.hide();
+    }
+  });
+
   mainWindow.loadURL(SERVER_ORIGIN);
+}
+
+function showMainWindow() {
+  if (!mainWindow) {
+    createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// ---------------------------------------------------------------------------
+// System tray + global hotkey
+// ---------------------------------------------------------------------------
+function createTray() {
+  const iconPath = path.join(APP_ROOT, 'assets', 'icon', 'icon.png');
+  const image = nativeImage.createFromPath(iconPath);
+  tray = new Tray(image.isEmpty() ? nativeImage.createEmpty() : image);
+  tray.setToolTip('PUCHU');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Show PUCHU', click: showMainWindow },
+      {
+        label: 'Hide PUCHU',
+        click: () => mainWindow?.hide(),
+      },
+      { type: 'separator' },
+      {
+        label: 'Quit',
+        click: () => {
+          isQuitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  tray.on('click', showMainWindow);
+}
+
+function registerGlobalShortcuts() {
+  const ok = globalShortcut.register(SUMMON_SHORTCUT, showMainWindow);
+  if (!ok) console.warn(`[PUCHU] Could not register global shortcut ${SUMMON_SHORTCUT}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +317,8 @@ async function bootstrap() {
     startBackend();
     await waitForBackend(SERVER_READY_TIMEOUT_MS);
     createMainWindow();
+    createTray();
+    registerGlobalShortcuts();
   } catch (err) {
     if (splashWindow) splashWindow.close();
     dialog.showErrorBox(
@@ -274,18 +332,17 @@ async function bootstrap() {
 // ---------------------------------------------------------------------------
 // App lifecycle
 // ---------------------------------------------------------------------------
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
-});
+app.on('activate', () => showMainWindow());
 
 app.on('window-all-closed', () => {
-  // Phase 2 introduces close-to-tray; for now quitting when all windows close
-  // is the expected behaviour on Windows.
-  if (process.platform !== 'darwin') app.quit();
+  // With close-to-tray the window is hidden, not closed, so this only fires
+  // if the window was destroyed for another reason. Stay alive in the tray.
+  if (!tray && process.platform !== 'darwin') app.quit();
 });
 
 app.on('before-quit', () => {
   isQuitting = true;
+  globalShortcut.unregisterAll();
   stopBackend();
 });
 

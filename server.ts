@@ -102,6 +102,8 @@ const DESKTOP_TOOLS: ReadonlySet<string> = new Set([
   "saveRoutine", "runRoutine", "listRoutines", "deleteRoutine",
   // live info
   "getWeather", "getCurrency", "getNews",
+  // focus sessions
+  "startFocus", "stopFocus",
 ]);
 
 /**
@@ -1038,6 +1040,8 @@ async function startServer() {
         "   - NOTES: Use 'addNote' (todo=true for tasks), 'listNotes', 'completeNote', 'deleteNote'.\n" +
         "   - ROUTINES: Use 'saveRoutine' when the user defines a named sequence (e.g. 'morning mode'), 'runRoutine' to run it, 'listRoutines', 'deleteRoutine'.\n" +
         "   - LIVE INFO: Use 'getWeather', 'getCurrency', 'getNews' for current weather, exchange rates and headlines.\n" +
+        "   - FOCUS: Use 'startFocus' for a Pomodoro session (defaults 25/5/4), 'stopFocus' to end it.\n" +
+        "   - MEMORY: Use 'listMemories' when asked what you remember, and 'forgetMemory' when the user asks you to forget something.\n" +
         "   - MEDIA: Use 'mediaPlayPause', 'mediaNext', 'mediaPrevious', 'mediaStop' for music/video playback control.\n" +
         "   - CLIPBOARD: Use 'copySelected' (sends Ctrl+C, reads clipboard), 'pasteClipboard' (writes + Ctrl+V), 'getClipboard', 'clearClipboard'.\n" +
         "   - SCREENSHOT & SCREEN READING: Use 'takeScreenshot', 'saveScreenshot', 'analyzeScreenshot' (OCR of the screen), 'readScreen' (OCR of the active window + its title). Use these to answer 'What error is showing on my screen?' or 'Read the visible text'.\n" +
@@ -1358,6 +1362,33 @@ async function startServer() {
                   name: "getNews",
                   description: "Get top news headlines for a topic.",
                   parameters: { type: Type.OBJECT, properties: { topic: { type: Type.STRING, description: "Topic, e.g. 'technology'." }, count: { type: Type.NUMBER, description: "How many headlines (1-10)." } } }
+                },
+                {
+                  name: "startFocus",
+                  description: "Start a Pomodoro-style focus session: alternating work and break reminders.",
+                  parameters: { type: Type.OBJECT, properties: {
+                    work_minutes: { type: Type.NUMBER, description: "Minutes per work block (default 25)." },
+                    break_minutes: { type: Type.NUMBER, description: "Minutes per break (default 5)." },
+                    cycles: { type: Type.NUMBER, description: "Number of work blocks (default 4)." }
+                  } }
+                },
+                {
+                  name: "stopFocus",
+                  description: "Stop the current focus session and cancel its pending reminders.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "listMemories",
+                  description: "List everything PUCHU remembers about the user.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "forgetMemory",
+                  description: "Delete a saved memory. Give 'id' from listMemories, or 'query' text to match one memory.",
+                  parameters: { type: Type.OBJECT, properties: {
+                    id: { type: Type.STRING, description: "Memory id from listMemories." },
+                    query: { type: Type.STRING, description: "Words from the memory to forget, if no id." }
+                  } }
                 },
                 {
                   name: "openWebsite",
@@ -1788,6 +1819,56 @@ async function startServer() {
                       });
                     } catch (err) {
                       console.error("saveCustomMemory response failure:", err);
+                    }
+                  })();
+                } else if (fc.name === "listMemories" || fc.name === "forgetMemory") {
+                  (async () => {
+                    let result: string;
+                    try {
+                      if (fc.name === "listMemories") {
+                        const mems = await loadMemories();
+                        result = mems.length
+                          ? mems.map((m) => `[${m.id}] (${m.category}) ${m.text}`).join("; ")
+                          : "No memories saved yet.";
+                      } else {
+                        const args = (fc.args ?? {}) as any;
+                        const id = typeof args.id === "string" ? args.id.trim() : "";
+                        const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
+                        if (!id && !query) {
+                          result = "Forget failed: give a memory id or some words from the memory.";
+                        } else {
+                          result = await updateMemories((memories) => {
+                            const matches = memories.filter((m) =>
+                              id ? m.id === id : m.text.toLowerCase().includes(query)
+                            );
+                            if (matches.length === 0) {
+                              return { memories, result: "No matching memory found." };
+                            }
+                            if (!id && matches.length > 1) {
+                              return {
+                                memories,
+                                result: "Several memories match. Ask which one, or use its id: " +
+                                  matches.map((m) => `[${m.id}] ${m.text}`).join(" | "),
+                              };
+                            }
+                            const removeIds = new Set(matches.map((m) => m.id));
+                            return {
+                              memories: memories.filter((m) => !removeIds.has(m.id)),
+                              result: `Forgot: ${matches.map((m) => m.text).join("; ")}`,
+                            };
+                          });
+                        }
+                      }
+                    } catch (err: any) {
+                      console.error(`${fc.name} failure:`, err);
+                      result = `Memory operation failed: ${err?.message || err}`;
+                    }
+                    try {
+                      session.sendToolResponse({
+                        functionResponses: [{ name: fc.name, response: { output: { result } }, id: fc.id }]
+                      });
+                    } catch (err) {
+                      console.error(`${fc.name} response failure:`, err);
                     }
                   })();
                 } else if (DESKTOP_TOOLS.has(fc.name)) {

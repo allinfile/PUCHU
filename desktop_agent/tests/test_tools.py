@@ -60,6 +60,20 @@ class ReminderTests(unittest.TestCase):
             TOOLS["setReminder"]({"message": "hi", "at": "25:99"})
 
 
+class FocusTests(unittest.TestCase):
+    def test_start_and_stop(self):
+        out = TOOLS["startFocus"]({"work_minutes": 1, "break_minutes": 1, "cycles": 2})
+        self.assertIn("2 x 1 min work", out["result"])
+        self.assertIn("stopped", TOOLS["stopFocus"]({})["result"])
+        self.assertEqual(TOOLS["stopFocus"]({})["result"], "No focus session is running.")
+
+    def test_restart_replaces_old_session(self):
+        TOOLS["startFocus"]({"cycles": 1})
+        TOOLS["startFocus"]({"cycles": 1})
+        TOOLS["stopFocus"]({})
+        self.assertEqual(TOOLS["listReminders"]({})["reminders"], [])
+
+
 class MediaTests(unittest.TestCase):
     def test_non_windows_refuses(self):
         import platform

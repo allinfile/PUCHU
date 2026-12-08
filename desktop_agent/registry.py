@@ -168,6 +168,9 @@ DESKTOP_TOOL_NAMES = [
     "getWeather",
     "getCurrency",
     "getNews",
+    # focus sessions
+    "startFocus",
+    "stopFocus",
 ]
 
 
@@ -194,6 +197,7 @@ _MODULE_NAMES = [
     "tools_notes",
     "tools_routines",
     "tools_info",
+    "tools_focus",
 ]
 
 
